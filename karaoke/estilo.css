@@ -73,12 +73,6 @@ input::placeholder{color:var(--suave);opacity:1}
 #listaEspera{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;width:min(36rem,100%)}
 #espera footer{display:flex;gap:.8rem;font-size:1.1rem}
 #cuentaJuego{grid-area:1/1/auto/-1;place-self:start end;z-index:3;margin:.6rem;display:grid;place-items:center;width:5.5rem;height:5.5rem;border-radius:1rem;background:var(--sol);color:var(--tinta);font-size:3.6rem;font-weight:800;pointer-events:none}
-/* La cuenta ocupa el sitio del código: título, cantantes y «Cambiar canción» no se mueven de la vista */
-#cuenta{display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.4rem;min-height:min(21rem,47vh)}
-.contando #cuenta{display:flex}
-.contando>#qr,.contando>p,.contando #empezar{display:none}
-#cuenta b{display:grid;place-items:center;width:1.35em;height:1.35em;font-size:9.5rem;line-height:1;font-weight:800;border-radius:.16em;background:var(--sol);color:var(--tinta);box-shadow:inset 0 -.09em 0 #0000003d;animation:estalla .6s cubic-bezier(.2,1.8,.4,1)}
-#cuenta span{font-size:2rem;font-weight:800;text-transform:uppercase}
 /* La marca acompaña arriba a la izquierda en la espera y en los resultados */
 #esquina{display:none;position:fixed;z-index:6;top:1.6rem;left:2rem;width:10rem}
 #espera:not(.oculto)~#esquina,#final:not(.oculto)~#esquina{display:block}

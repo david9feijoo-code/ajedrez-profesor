@@ -21,28 +21,26 @@ $('aviso').textContent = avisoFijo;
 
 let peer;
 function abrirSala() {
-  const p = peer = new Peer('karaoke-' + sala, window.PEER_OPTS);
+  const p = peer = new Peer('karaoke-' + sala);
   p.on('open', () => $('aviso').textContent = avisoFijo);
   p.on('connection', con => con.on('open', () => llega(con)));
-  // Perder el servidor de contacto no corta a los móviles ya conectados: se recupera sin tocar nada.
-  p.on('disconnected', () => setTimeout(() => !p.destroyed && p.disconnected && p.reconnect(), 2000));
-  p.on('close', () => setTimeout(abrirSala, 3000));
-  p.on('error', e => {
-    if (e.type === 'webrtc' || e.type === 'peer-unavailable') return; // falló un móvil suelto, no la sala
-    $('aviso').textContent = e.type === 'unavailable-id'
-      ? 'Recuperando la sala… Si el karaoke está abierto en otra pestaña, ciérrala.'
-      : 'Sin conexión para los móviles. Comprueba internet, sigo intentándolo.';
-  });
+  // Solo avisa si fallan todos los servidores; mientras, se siguen reintentando solos.
+  p.on('error', () => $('aviso').textContent = 'Sin conexión para los móviles. Comprueba internet, sigo intentándolo.');
 }
 abrirSala();
-addEventListener('pagehide', () => peer.destroy()); // libera la sala enseguida al recargar
+addEventListener('pagehide', () => peer.destroy()); // avisa a los móviles enseguida al recargar
+addEventListener('pageshow', e => e.persisted && location.reload()); // Safari puede revivir la página con la sala ya cerrada
 
 // Lo primero que manda el móvil, ya por el canal cifrado, es quién es. No se acepta nada antes.
 function llega(con) {
   let j = null;
   const plazo = setTimeout(() => con.close(), 8000);
   con.on('data', d => {
-    if (j) return j.con === con && medir(j, d);
+    if (j) {
+      if (j.con !== con) return;
+      if (d?.antes) medir(j, d.antes); // cada mensaje del móvil trae dos medidas
+      return medir(j, d);
+    }
     if (typeof d?.id !== 'string' || typeof d.nombre !== 'string') return;
     clearTimeout(plazo);
     const i = alta('m-' + d.id.slice(0, 40), limpio(d.nombre).slice(0, 14) || 'Cantante', con);
@@ -84,8 +82,7 @@ function quitarAusentes() {
 setInterval(() => {
   const ahora = Date.now();
   for (const j of jugadores) {
-    if (!j) continue;
-    if (!j.con) continue;
+    if (!j?.con) continue;
     if (ahora - j.ultimo > 6000) baja(j);
     else j.con.send({ vivo: 1 });
   }
@@ -169,6 +166,27 @@ function ajustarControles(fallo) {
 }
 
 const SALTO = 2; // segundos que se cortan al principio de cada vídeo
+const TOCA = 'Toca el vídeo para que empiece.';
+// El reproductor se reutiliza: Safari pide un toque para que suene, pero solo la primera vez en cada reproductor.
+let yt = null, ytListo = false;
+function soltarYT() {
+  yt?.destroy?.();
+  yt = null; ytListo = false;
+  $('escena').innerHTML = '';
+}
+function crearYT(id) {
+  const div = document.createElement('div');
+  $('escena').append(div);
+  const este = yt = new YT.Player(div, {
+    host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%', videoId: id, playerVars: { autoplay: 1, rel: 0, playsinline: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, start: SALTO },
+    events: {
+      onReady: () => { if (este === yt) ytListo = true; },
+      onAutoplayBlocked: () => este === yt && player.pideToque(),
+      onStateChange: e => este === yt && player.cambia(e.data),
+      onError: e => este === yt && player.falla('Este vídeo no se puede ver fuera de YouTube. Prueba con otra canción.', e.data >= 100)
+    }
+  });
+}
 function ponerYT(cancion) {
   actual = cancion;
   apuntarCantada(cancion);
@@ -177,50 +195,54 @@ function ponerYT(cancion) {
   $('juego').classList.remove('oculto');
   mensaje('');
   ajustarControles(false);
-  $('escena').innerHTML = '<p>Cargando el vídeo…</p>';
+  const cargando = document.createElement('p');
+  cargando.textContent = 'Cargando el vídeo…';
+  $('escena').prepend(cargando);
   $('escena').classList.remove('sonando');
   document.activeElement?.blur();
   jugando = true;
-  const div = document.createElement('div');
-  $('escena').append(div);
-  let yt = null, listo = false, parado = false;
-  const TOCA = 'Toca el vídeo para que empiece.';
-  const falla = texto => {
-    if (parado) return;
-    player.fallido = true;
-    $('escena').querySelector('p')?.remove();
-    mensaje(texto);
-    ajustarControles(true);
-  };
-  const crear = () => {
-    if (parado) return;
-    yt = new YT.Player(div, {
-      host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%', videoId: cancion.id, playerVars: { autoplay: 1, rel: 0, playsinline: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, start: SALTO },
-      events: {
-        onReady: () => {
-          listo = true;
-          setTimeout(() => !parado && !player.fallido && ![1, 3].includes(yt.getPlayerState()) && mensaje(TOCA), 4000);
-        },
-        onAutoplayBlocked: () => mensaje(TOCA),
-        onStateChange: e => {
-          // Sonando no se puede tocar (no saltan los botones de YouTube); antes sí, por si el navegador pide un toque.
-          if (e.data === 1 || e.data === 2) $('pausa').textContent = e.data === 1 ? 'Pausa' : 'Seguir';
-          if (e.data === 1) { $('escena').classList.add('sonando'); mensaje(''); }
-          if (e.data === 0 && !parado) terminar();
-        },
-        onError: () => falla('Este vídeo no se puede ver fuera de YouTube. Prueba con otra canción.')
-      }
-    });
-  };
-  player = {
-    segundo: () => listo ? yt.getCurrentTime() || 0 : 0,
-    duracion: () => listo ? yt.getDuration() || 0 : 0,
+  let sono = false, parado = false, sano = false;
+  const inicio = Date.now(), vigia = setInterval(() => {
+    if (parado || sono || este.fallido) return clearInterval(vigia);
+    const t = Date.now() - inicio;
+    // Cargando (3) se le da más margen, pero también puede quedarse así esperando un toque.
+    if (ytListo && t > (yt.getPlayerState() === 3 ? 10000 : 4000)) este.pideToque();
+  }, 1000);
+  const este = player = {
+    segundo: () => ytListo ? yt.getCurrentTime() || 0 : 0,
+    duracion: () => ytListo ? yt.getDuration() || 0 : 0,
     fallido: false,
-    activo: () => listo && yt.getPlayerState() === 1,
-    pausa: () => listo && (yt.getPlayerState() === 1 ? yt.pauseVideo() : yt.playVideo()),
-    parar: () => { parado = true; yt?.destroy?.(); }
+    activo: () => sono && ytListo && yt.getPlayerState() === 1,
+    pausa: () => ytListo && (yt.getPlayerState() === 1 ? yt.pauseVideo() : yt.playVideo()),
+    pideToque: () => {
+      if (parado || sono || este.fallido) return;
+      mensaje(TOCA);
+      $('pausa').textContent = 'Seguir';
+    },
+    cambia: estado => {
+      if (parado) return;
+      // Sonando no se puede tocar (no saltan los botones de YouTube); antes sí, por si el navegador pide un toque.
+      if (estado === 1 || estado === 2) $('pausa').textContent = estado === 1 ? 'Pausa' : 'Seguir';
+      if (estado === 1) { sono = true; $('escena').classList.add('sonando'); mensaje(''); }
+      if (estado === 0 && sono) terminar();
+    },
+    falla: (texto, soloVideo = false) => {
+      if (parado) return;
+      sano = soloVideo;
+      este.fallido = true;
+      cargando.remove();
+      mensaje(texto);
+      ajustarControles(true);
+    },
+    parar: () => {
+      parado = true;
+      cargando.remove();
+      // Si no llegó a sonar puede estar estropeado: la próxima canción estrena reproductor.
+      if (ytListo && (sono || sano)) yt.stopVideo(); else soltarYT();
+    }
   };
-  cargarYT().then(crear, () => falla('No se puede conectar con YouTube. Comprueba internet y vuelve a probar.'));
+  if (yt) yt.loadVideoById({ videoId: cancion.id, startSeconds: SALTO });
+  else cargarYT().then(() => parado || crearYT(cancion.id), () => este.falla('No se puede conectar con YouTube. Comprueba internet y vuelve a probar.'));
 }
 
 let apiYT = null;
@@ -318,7 +340,6 @@ function alMenu() {
   $('final').innerHTML = '';
   $('juego').classList.add('oculto');
   $('menu').classList.remove('oculto');
-  $('escena').innerHTML = '';
   volverALista();
 }
 

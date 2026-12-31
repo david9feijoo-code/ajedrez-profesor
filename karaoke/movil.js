@@ -8,7 +8,7 @@ let yo = sessionStorage.getItem('yo');
 if (!yo) sessionStorage.setItem('yo', yo = [...crypto.getRandomValues(new Uint32Array(3))].join('-'));
 
 let peer = null, con = null, micro = null, nombre = '', activo = false;
-let intento = 0, ultimo = 0, plazo = 0, espera = 0;
+let intento = 0, ultimo = 0, plazo = 0, espera = 0, antes = null;
 $('nombre').value = localStorage.getItem('nombre') || '';
 
 /* ---------- Micro ---------- */
@@ -16,7 +16,10 @@ async function encender() {
   micro = await abrirMicro(r => {
     $('nivel').firstChild.style.transform = `scaleX(${Math.min(1, r.v / 0.2)})`;
     poner($('nota'), r.m === null ? '–' : NOTAS[((Math.round(r.m) % 12) + 12) % 12]);
-    if (con?.open) con.send(r);
+    if (!con?.open) { antes = null; return; }
+    // Las medidas van de dos en dos: la mitad de mensajes por 4G sin que se note en la pantalla.
+    const d = { m: r.m === null ? null : Math.round(r.m * 100) / 100, v: Math.round(r.v * 1e4) / 1e4 };
+    if (antes) { con.send({ ...d, antes }); antes = null; } else antes = d;
   }, () => { micro = null; if (!document.hidden) recuperar(); });
 }
 $('entrar').onclick = async () => {
@@ -75,7 +78,7 @@ function cortar() {
 
 function enlazar() {
   clearTimeout(espera);
-  const p = peer = new Peer(window.PEER_OPTS);
+  const p = peer = new Peer();
   let dentro = false;
   const caido = causa => {
     if (p !== peer) return;
@@ -86,9 +89,9 @@ function enlazar() {
       ? 'No encuentro la pantalla. Abre el karaoke en el ordenador y escanea su QR.'
       : 'No consigo conectar. Comprueba que el móvil tiene internet y pulsa para reintentar.');
     // Sigue probando solo mientras la página esté a la vista.
-    espera = setTimeout(() => document.hidden || peer || recuperar(), intento < 3 ? 2000 : 5000);
+    espera = setTimeout(() => document.hidden || peer || recuperar(), dentro ? 700 : intento < 3 ? 2000 : 5000);
   };
-  // Por 4G la conexión puede tener que pasar por un repetidor y tardar bastante más que por wifi.
+  // Por 4G la conexión puede tardar bastante más que por wifi.
   plazo = setTimeout(() => caido('tiempo'), 15000);
   p.on('open', () => {
     if (p !== peer || con) return;
@@ -111,13 +114,11 @@ function enlazar() {
       $('recargar').classList.add('oculto');
     });
     c.on('close', () => caido('corte'));
-    c.on('error', () => caido('corte'));
     const vigia = setInterval(() => {
       if (p !== peer) clearInterval(vigia);
       else if (dentro && Date.now() - ultimo > 6000) caido('silencio');
     }, 1000);
   });
-  // Perder solo el servidor de contacto no afecta a una conexión ya hecha.
   p.on('error', e => dentro || caido(e.type));
 }
 addEventListener('pagehide', () => peer?.destroy());

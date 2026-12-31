@@ -8,7 +8,6 @@ const Peer = (() => {
   const hash = s => crypto.subtle.digest('SHA-256', texto.encode(s));
   const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
   const azar = () => hex(crypto.getRandomValues(new Uint8Array(12)));
-  let turno = 0; // el móvil alterna de servidor en cada intento
 
   async function sala(id) {
     const clave = await crypto.subtle.importKey('raw', await hash('clave:' + id), 'AES-GCM', false, ['encrypt', 'decrypt']);
@@ -54,9 +53,12 @@ const Peer = (() => {
       if (typeof id === 'string') this.anfitrion(id);
       else setTimeout(() => this.destroyed || this.emit('open'));
     }
-    reconnect() {}
     cliente(url, alConectar, alRecibir, alFallar) {
-      const c = mqtt.connect(url, { reconnectPeriod: 3000, connectTimeout: 8000, queueQoSZero: false, timerVariant: 'native' });
+      // Sonda cada 12 s aunque haya tráfico de salida: así se nota enseguida una conexión muerta (cambio de wifi, reposo).
+      const c = mqtt.connect(url, {
+        keepalive: 12, reschedulePings: false, reconnectPeriod: 3000, connectTimeout: 8000,
+        queueQoSZero: false, resubscribe: false, timerVariant: 'native'
+      });
       c.on('connect', () => alConectar(c));
       c.on('message', (tema, m) => alRecibir(c, tema, m));
       c.on('error', () => {});
@@ -68,26 +70,28 @@ const Peer = (() => {
     async anfitrion(id) {
       const { tema, clave } = await sala(id);
       if (this.destroyed) return;
-      let abierto = false;
       const fallidos = new Set();
       BROKERS.forEach((url, n) => this.cliente(url, c => c.subscribe(tema + '/p', e => {
         if (e) return;
         fallidos.delete(n);
-        if (!abierto) { abierto = true; this.emit('open'); }
-        else this.emit('open');
+        this.emit('open');
       }), (c, _, bruto) => {
         this.cola = (this.cola || Promise.resolve()).then(async () => {
           const m = await descifrar(clave, bruto);
           if (!/^[0-9a-f]{24}$/.test(m.c)) return;
           let con = this.enlaces.get(m.c);
           if (m.t === 'a' && !con) {
-            con = new Enlace(async x => c.publish(tema + '/c/' + m.c, await cifrar(clave, x)));
+            const hablar = async (via, x) => via.publish(tema + '/c/' + m.c, await cifrar(clave, x));
+            con = new Enlace(x => hablar(con.via, x));
+            con.via = c;
+            con.contestar = via => hablar(via, { t: 'ok' });
             con.alCerrar = () => this.enlaces.delete(m.c);
             this.enlaces.set(m.c, con);
             this.emit('connection', con);
             con.mandar({ t: 'ok' });
             con.abrir();
-          } else if (m.t === 'd') con?.emit('data', m.d);
+          } else if (m.t === 'a') await con.contestar(c);
+          else if (m.t === 'd' && con) { con.via = c; con.emit('data', m.d); } // por donde habla el móvil se le responde
           else if (m.t === 'x') con?.close(false);
         }).catch(() => {});
       }, () => {
@@ -95,31 +99,40 @@ const Peer = (() => {
         if (fallidos.size === BROKERS.length && !this.destroyed) this.emit('error', { type: 'network' });
       }));
     }
+    // El móvil llama por todos los servidores a la vez y se queda con el primero por el que conteste la pantalla.
     connect(id) {
-      const cid = azar(), url = BROKERS[turno++ % BROKERS.length];
-      let tema, clave, c, plazo;
-      const con = new Enlace(async x => {
-        if (c?.connected) c.publish(tema + '/p', await cifrar(clave, { ...x, c: cid }));
-      });
-      con.alCerrar = () => clearTimeout(plazo);
+      const cid = azar(), clientes = [];
+      let tema, clave, elegido = null, plazo, llamada;
+      const publicar = async (c, x) => {
+        const m = await cifrar(clave, { ...x, c: cid });
+        if (c.connected) c.publish(tema + '/p', m);
+      };
+      const con = new Enlace(async x => { if (elegido) await publicar(elegido, x); });
+      const llamar = c => { if (!con.open && !con.cerrado) publicar(c, { t: 'a' }).catch(() => {}); };
+      con.alCerrar = () => { clearTimeout(plazo); clearInterval(llamada); };
       sala(id).then(s => {
         ({ tema, clave } = s);
         if (this.destroyed) return;
-        this.cliente(url, cli => {
-          c = cli;
-          c.subscribe(tema + '/c/' + cid, e => {
-            if (e || con.open) return;
-            con.mandar({ t: 'a' });
-            clearTimeout(plazo);
-            plazo = setTimeout(() => con.open || this.emit('error', { type: 'peer-unavailable' }), 6000);
-          });
-        }, async (_, __, bruto) => {
+        // Si la pantalla se estaba recargando, la primera llamada se pierde: se repite.
+        llamada = setInterval(() => clientes.forEach(llamar), 2000);
+        for (const url of BROKERS) clientes.push(this.cliente(url, c => c.subscribe(tema + '/c/' + cid, e => {
+          if (e || con.open || con.cerrado) return;
+          llamar(c);
+          clearTimeout(plazo);
+          plazo = setTimeout(() => con.open || this.emit('error', { type: 'peer-unavailable' }), 7000);
+        }), async (c, _, bruto) => {
           let m;
           try { m = await descifrar(clave, bruto); } catch { return; }
-          if (m.t === 'ok') { clearTimeout(plazo); con.abrir(); }
-          else if (m.t === 'd') { con.abrir(); con.emit('data', m.d); }
-          else if (m.t === 'x') con.close(false);
-        });
+          if (con.cerrado || (elegido && c !== elegido)) return;
+          if (!elegido) {
+            elegido = c;
+            clearTimeout(plazo); clearInterval(llamada);
+            clientes.forEach(o => o !== c && o.end(true));
+          }
+          if (m.t === 'x') return con.close(false);
+          con.abrir();
+          if (m.t === 'd') con.emit('data', m.d);
+        }));
       });
       this.enlaces.set(cid, con);
       return con;
