@@ -98,6 +98,7 @@ function ponerYT(id, info) {
   $('juego').classList.remove('oculto');
   mensaje('');
   $('escena').innerHTML = '';
+  $('escena').classList.remove('sonando');
   document.activeElement?.blur();
   jugando = true;
   const div = document.createElement('div');
@@ -106,10 +107,14 @@ function ponerYT(id, info) {
   const crear = () => {
     if (parado) return;
     yt = new YT.Player(div, {
-      width: '100%', height: '100%', videoId: id, playerVars: { autoplay: 1, rel: 0, playsinline: 1 },
+      width: '100%', height: '100%', videoId: id, playerVars: { autoplay: 1, rel: 0, playsinline: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3 },
       events: {
         onReady: () => listo = true,
-        onStateChange: e => e.data === 0 && !parado && terminar(),
+        onStateChange: e => {
+          // Sonando no se puede tocar (no saltan los botones de YouTube); antes sí, por si el navegador pide un toque.
+          if (e.data === 1) $('escena').classList.add('sonando');
+          if (e.data === 0 && !parado) terminar();
+        },
         onError: () => mensaje('Este vídeo no se puede ver fuera de YouTube. Termina y prueba otra canción.')
       }
     });

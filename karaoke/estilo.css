@@ -116,6 +116,20 @@ progress{width:100%;height:.7rem;accent-color:var(--sol)}
 .cantante.j1 .voz i{transform-origin:right}
 #controles{grid-area:4/1/auto/-1;display:flex;justify-content:center}
 
+/* El vídeo como escenario de la página: sin marco, sin barras negras y con los marcadores debajo */
+#juego{grid-template:minmax(0,1fr) auto/14rem minmax(0,1fr) 14rem;align-items:center}
+#escena{grid-area:1/1/auto/-1;justify-self:center;align-self:center;height:100%;max-width:100%;aspect-ratio:16/9;background:var(--fondo);border-radius:var(--radio)}
+#mensaje{grid-area:1/1/auto/-1}
+.cantante{grid-row:2}
+#controles{grid-area:2/2}
+#escena.sonando iframe{pointer-events:none}
+@media (max-width:820px){
+  #juego{grid-template:auto auto auto/1fr 1fr;align-content:center}
+  #escena{height:auto;width:100%}
+  .cantante.j1{grid-column:2}
+  #controles{grid-area:3/1/auto/-1}
+}
+
 /* ---------- Resultados ---------- */
 #final{position:fixed;inset:0;z-index:5;background:var(--fondo);display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:1.8rem 2rem 1.6rem;text-align:center}
 #final h2{font-size:2.3rem;font-weight:800}
