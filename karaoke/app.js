@@ -137,6 +137,36 @@ function frase(p) {
   return p >= 8500 ? '¡Estrella!' : p >= 6500 ? 'Muy bien' : p >= 4000 ? 'Nada mal' : p >= 1500 ? 'La ducha te espera' : '¿Has cantado?';
 }
 
+// Los puntos suben contando y, al llegar arriba, se anuncia quién ha ganado con confeti.
+function animarResultados(res, mejor, empate) {
+  if (!res.length) return;
+  const caja = $('final'), cifras = caja.querySelectorAll('.p'), inicio = performance.now();
+  const dura = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 3200;
+  caja.classList.add('contando');
+  const paso = ahora => {
+    if (!cifras[0].isConnected) return;
+    const k = dura ? Math.min(1, (ahora - inicio) / dura) : 1;
+    res.forEach((r, i) => cifras[i].textContent = Math.round(r.p * (1 - (1 - k) ** 3)));
+    if (k < 1) return requestAnimationFrame(paso);
+    caja.classList.remove('contando');
+    if (res.length < 2) return;
+    const g = res.find(r => r.p === mejor);
+    const cartel = document.createElement('p');
+    cartel.id = 'ganador';
+    cartel.textContent = empate ? '¡Empate!' : '🏆 ¡Gana ' + $('final').querySelector(`.j${g.i} .columna`).firstChild.textContent + '!';
+    if (!empate) { cartel.className = 'j' + g.i; caja.querySelector('.res.j' + g.i).classList.add('gana'); }
+    caja.querySelector('header').append(cartel);
+    const colores = ['#ff8163', '#62ccff', '#ffc83d', '#fff4df'];
+    for (let i = 0; i < 90; i++) {
+      const c = document.createElement('i');
+      c.className = 'confeti';
+      c.style.cssText = `left:${Math.random() * 100}%;background:${colores[i % 4]};animation-delay:${Math.random() * 1.2}s;animation-duration:${2.5 + Math.random() * 2}s`;
+      caja.append(c);
+    }
+  };
+  requestAnimationFrame(paso);
+}
+
 function alMenu() {
   $('final').classList.add('oculto');
   $('juego').classList.add('oculto');
@@ -153,7 +183,7 @@ function terminar() {
   jugando = false;
   player.parar();
   $('final').innerHTML = `<header><h2></h2><p></p></header>` + (res.length ? '<div id="podio">' + res.map(r =>
-    `<div class="res j${r.i}"><span class="p">${r.p}</span><span class="f">${frase(r.p)}</span>
+    `<div class="res j${r.i}"><span class="p">0</span><span class="f">${frase(r.p)}</span>
      <div class="columna" style="--h:${r.p / 10000}">${r.nombre}${
       res.length > 1 ? `<small>${empate ? 'Empate' : r.p === mejor ? 'Gana el duelo' : 'Pide la revancha'}</small>` : ''}</div></div>`).join('') + '</div>'
     : '<p class="nadie">No había nadie cantando</p>') +
@@ -161,6 +191,7 @@ function terminar() {
   $('final').querySelector('h2').textContent = actual.t;
   $('final').querySelector('header p').textContent = actual.a;
   $('final').classList.remove('oculto');
+  animarResultados(res, mejor, empate);
   $('volver').focus();
   $('volver').onclick = alMenu;
 }
