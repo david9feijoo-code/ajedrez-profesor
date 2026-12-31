@@ -25,15 +25,30 @@ function pintarCanciones() {
   const pal = plano($('buscar').value).split(' ').filter(Boolean);
   filas = indice.filter(c => pal.every(p => c.clave.includes(p)));
   $('canciones').innerHTML = filas.map((c, i) =>
-    `<div class="cancion"><button class="tocar" data-f="${i}"><span><b>${esc(c.t)}</b><small>${esc(c.a)}</small></span></button></div>`).join('')
+    `<button class="tocar" data-f="${i}"><b>${esc(c.t)}</b><small>${esc(c.a)}</small></button>`).join('')
     || '<p>No hay ninguna canción con ese nombre.</p>';
 }
 $('buscar').oninput = () => { $('canciones').scrollTop = 0; pintarCanciones(); };
 $('canciones').onclick = e => {
   const b = e.target.closest('[data-f]');
-  if (b) preparar(filas[b.dataset.f]);
+  if (b && e.detail < 2) preparar(filas[b.dataset.f]);
 };
+
+// Canción al azar entre las que no se han cantado en esta sesión; cuando se acaban, vuelta a empezar.
+const cantadas = new Set(JSON.parse(sessionStorage.getItem('cantadas') || '[]'));
+function apuntarCantada(c) {
+  cantadas.add(c.id);
+  if (indice.every(x => cantadas.has(x.id))) cantadas.clear();
+  sessionStorage.setItem('cantadas', JSON.stringify([...cantadas]));
+}
+$('azar').onclick = e => {
+  if (e.detail > 1) return;
+  const quedan = indice.filter(c => !cantadas.has(c.id));
+  if (quedan.length) preparar(quedan[Math.floor(Math.random() * quedan.length)]);
+};
+
 $('menu').onkeydown = e => {
+  if (e.repeat && e.key === 'Enter') return e.preventDefault(); // tecla aún pulsada de la pantalla anterior
   const lista = [...$('canciones').querySelectorAll('.tocar')], k = lista.indexOf(document.activeElement);
   if (e.target === $('buscar') && e.key === 'Enter') { if (lista[0]) { e.preventDefault(); lista[0].click(); } }
   else if (e.target === $('buscar') && e.key === 'ArrowDown') { e.preventDefault(); lista[0]?.focus(); }

@@ -3,23 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; connect-src https://0.peerjs.com wss://0.peerjs.com; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin">
+<meta name="theme-color" content="#06201f">
 <meta name="robots" content="noindex,nofollow">
 <title>Karaoke Taboada</title>
+<link rel="icon" href="icono.svg" type="image/svg+xml">
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
 <section id="menu">
   <div id="fotos" aria-hidden="true"></div>
   <div id="sala">
-    <h1 class="marca" aria-label="Karaoke Taboada">Karaoke
-      <span class="taboada" aria-hidden="true"><i>Ta</i><i>bo</i><i>a</i><i>da</i></span></h1>
+    <h1><img class="logo" src="logo.svg" alt="Karaoke Taboada" width="748" height="208"></h1>
     <p>Elige una canción y escanead el código que salga.</p>
     <div id="lista"></div>
     <button id="microPC">Usar el micro del ordenador</button>
     <button id="abrirFotos">Fotos de fondo</button>
   </div>
   <div id="buscador">
-    <input type="search" id="buscar" aria-label="Buscar canción" placeholder="Busca por título o artista" autocomplete="off" spellcheck="false" autofocus>
+    <div id="busqueda"><input type="search" id="buscar" aria-label="Buscar canción" placeholder="Busca por título o artista" autocomplete="off" spellcheck="false" autofocus>
+      <button id="azar" class="fuerte">Canción aleatoria</button></div>
     <p id="error" role="alert"></p>
     <div id="canciones"></div>
   </div>
@@ -41,11 +45,13 @@
   <div class="cantante j0"><span class="nombre"></span><span class="puntos"></span><span class="voz"><i></i></span></div>
   <div class="cantante j1"><span class="nombre"></span><span class="puntos"></span><span class="voz"><i></i></span></div>
   <div id="controles">
+    <img class="logo" src="logo.svg" alt="" width="748" height="208">
     <div><button id="pausa">Pausa</button><button id="fin">Terminar y puntuar</button></div>
   </div>
 </section>
 
 <div id="final" class="oculto"></div>
+<img id="esquina" class="logo" src="logo.svg" alt="" width="748" height="208">
 
 <dialog id="dlgFotos">
   <h2>Fotos de fondo</h2>

@@ -1,69 +1,134 @@
 const $ = id => document.getElementById(id);
-const COLORES = ['#ff8163', '#62ccff'];
 const jugadores = [null, null];
-let actual = null, player = null, jugando = false;
+let actual = null, player = null, jugando = false, pendiente = null, reloj = 0;
 
 const limpio = s => String(s).replace(/[<>&"]/g, '');
 
 /* ---------- Conexión de los móviles ---------- */
-const sala = sessionStorage.getItem('sala') || Math.random().toString(36).slice(2, 8);
-sessionStorage.setItem('sala', sala);
-const enlace = new URL('movil.html?sala=' + sala, location.href).href;
+// Sala imposible de adivinar (128 bits). Va tras la almohadilla, que no se envía a ningún servidor web.
+let sala = sessionStorage.getItem('sala');
+if (!/^[0-9a-f]{32}$/.test(sala)) {
+  sala = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  sessionStorage.setItem('sala', sala);
+}
+const enlace = new URL('movil.html#' + sala, location.href).href;
 const qr = qrcode(0, 'M');
 qr.addData(enlace); qr.make();
 $('qr').innerHTML = qr.createSvgTag({ scalable: true, margin: 0 });
-if (location.protocol !== 'https:')
-  $('aviso').textContent = 'Para usar móviles la página tiene que abrirse desde internet (https).';
 
-const peer = new Peer('karaoke-' + sala, window.PEER_OPTS);
-peer.on('open', () => $('aviso').textContent = '');
-peer.on('disconnected', () => setTimeout(() => peer.destroyed || peer.reconnect(), 2000));
-peer.on('error', e => $('aviso').textContent = 'Error de conexión: ' + e.type + '. Recarga la página.');
-peer.on('connection', con => con.on('open', () => {
-  const i = alta(limpio(con.metadata?.nombre || 'Cantante').slice(0, 14));
-  if (i < 0) return con.send({ lleno: true });
-  con.send({ jugador: i });
-  con.on('data', d => medir(i, d));
-  con.on('close', () => { jugadores[i] = null; pintarLista(); });
-}));
+const avisoFijo = location.protocol === 'https:' ? '' : 'Para usar móviles la página tiene que abrirse desde internet (https).';
+$('aviso').textContent = avisoFijo;
 
-function alta(nombre) {
-  const i = jugadores.indexOf(null);
-  if (i >= 0) jugadores[i] = { nombre, muestras: [], tono: null, v: 0 };
+let peer;
+function abrirSala() {
+  const p = peer = new Peer('karaoke-' + sala, window.PEER_OPTS);
+  p.on('open', () => $('aviso').textContent = avisoFijo);
+  p.on('connection', con => con.on('open', () => llega(con)));
+  // Perder el servidor de contacto no corta a los móviles ya conectados: se recupera sin tocar nada.
+  p.on('disconnected', () => setTimeout(() => !p.destroyed && p.disconnected && p.reconnect(), 2000));
+  p.on('close', () => setTimeout(abrirSala, 3000));
+  p.on('error', e => {
+    if (e.type === 'webrtc' || e.type === 'peer-unavailable') return; // falló un móvil suelto, no la sala
+    $('aviso').textContent = e.type === 'unavailable-id'
+      ? 'Recuperando la sala… Si el karaoke está abierto en otra pestaña, ciérrala.'
+      : 'Sin conexión para los móviles. Comprueba internet, sigo intentándolo.';
+  });
+}
+abrirSala();
+addEventListener('pagehide', () => peer.destroy()); // libera la sala enseguida al recargar
+
+// Lo primero que manda el móvil, ya por el canal cifrado, es quién es. No se acepta nada antes.
+function llega(con) {
+  let j = null;
+  const plazo = setTimeout(() => con.close(), 8000);
+  con.on('data', d => {
+    if (j) return j.con === con && medir(j, d);
+    if (typeof d?.id !== 'string' || typeof d.nombre !== 'string') return;
+    clearTimeout(plazo);
+    const i = alta('m-' + d.id.slice(0, 40), limpio(d.nombre).slice(0, 14) || 'Cantante', con);
+    if (i < 0) {
+      con.send({ lleno: true });
+      return setTimeout(() => con.close(), 2000);
+    }
+    j = jugadores[i];
+    con.send({ jugador: i });
+  });
+  con.on('close', () => { clearTimeout(plazo); if (j?.con === con) baja(j); });
+}
+
+// Un móvil que vuelve recupera su plaza y sus puntos; si a media canción no queda sitio, entra por el que se fue.
+function alta(id, nombre, con) {
+  let i = jugadores.findIndex(j => j && (j.id === id || (!j.vivo && j.nombre === nombre)));
+  if (i < 0) i = jugadores.indexOf(null);
+  if (i < 0) i = jugadores.findIndex(j => !j.vivo);
+  if (i < 0) return -1;
+  const antes = jugadores[i], mismo = antes && (antes.id === id || antes.nombre === nombre);
+  const j = { id, nombre, con, vivo: true, v: 0, ultimo: Date.now(), total: 0, voz: 0, firme: 0, previo: null };
+  if (mismo) { j.total = antes.total; j.voz = antes.voz; j.firme = antes.firme; }
+  // Quien entra a media canción parte del mismo tiempo que el otro.
+  else if (jugando) j.total = Math.max(...jugadores.map(o => o ? o.total : 0));
+  jugadores[i] = j;
+  if (antes) { const vieja = antes.con; antes.con = null; vieja?.close(); }
   pintarLista();
   return i;
 }
+function baja(j) {
+  const con = j.con;
+  j.con = null; j.vivo = false; j.v = 0;
+  con?.close();
+  if (jugando) pintarLista(); else quitarAusentes();
+}
+function quitarAusentes() {
+  jugadores.forEach((j, i) => { if (j && !j.vivo) jugadores[i] = null; });
+  pintarLista();
+}
+// Latido: el móvil sabe que la pantalla sigue ahí, y un móvil mudo (bloqueado o sin red) deja libre su plaza.
+setInterval(() => {
+  const ahora = Date.now(), suena = jugando && player.activo();
+  for (const j of jugadores) {
+    if (!j) continue;
+    if (suena && ahora - j.ultimo > 1000) { j.total += 20; j.previo = null; }
+    if (!j.con) continue;
+    if (ahora - j.ultimo > 6000) baja(j);
+    else j.con.send({ vivo: 1 });
+  }
+}, 1000);
+
 function pintarLista() {
   $('lista').innerHTML = $('listaEspera').innerHTML = jugadores.map((j, i) =>
     `<div class="plaza j${i} ${j ? 'llena' : ''}">${j ? j.nombre : 'Cantante ' + (i + 1) + ', esperando'}</div>`).join('');
-  $('microPC').disabled = !jugadores.includes(null);
+  $('microPC').disabled = microPC || !jugadores.includes(null);
   revisarEspera();
 }
 
 /* ---------- Sala de espera y cuenta atrás ---------- */
-var pendiente, reloj;
 function preparar(cancion) {
+  if (pendiente || jugando) return;
   pendiente = cancion;
   $('espera').querySelector('h2').textContent = cancion.t;
   $('espera').querySelector('header p').textContent = cancion.a;
   $('espera').classList.remove('oculto');
-  $('cuenta').classList.add('oculto');
+  $('menu').inert = true;
   cargarYT().catch(() => {});
   revisarEspera();
 }
+let cuantos = 0; // cantantes al arrancar la cuenta
 function revisarEspera() {
   if (!pendiente) return;
-  $('empezar').disabled = jugadores.every(j => !j);
-  if (jugadores.every(Boolean)) cuentaAtras();
+  const hay = jugadores.filter(Boolean).length;
+  $('empezar').disabled = !hay;
+  if (reloj && hay < cuantos) pararCuenta(); // alguien se ha caído: se espera a que vuelva
+  if (hay === jugadores.length) cuentaAtras();
 }
 function cuentaAtras() {
   if (reloj || !pendiente) return;
+  cuantos = jugadores.filter(Boolean).length;
   let n = 5;
   const paso = () => {
     if (!n) {
       const c = pendiente;
       salirEspera();
-      return ponerYT(c.id, c);
+      return ponerYT(c);
     }
     $('cuenta').innerHTML = `<b>${n--}</b><span>¡Preparados!</span>`;
     reloj = setTimeout(paso, 1000);
@@ -71,18 +136,30 @@ function cuentaAtras() {
   $('cuenta').classList.remove('oculto');
   paso();
 }
-function salirEspera() {
+function pararCuenta() {
   clearTimeout(reloj);
-  reloj = 0; pendiente = null;
-  $('espera').classList.add('oculto');
+  reloj = 0;
+  $('cuenta').classList.add('oculto');
 }
+function salirEspera() {
+  pararCuenta();
+  pendiente = null;
+  $('espera').classList.add('oculto');
+  $('menu').inert = false;
+}
+
+let microPC = false;
 pintarLista();
 $('microPC').onclick = async () => {
-  let i = -1;
+  microPC = $('microPC').disabled = true;
+  let j = null;
+  const soltar = () => { microPC = false; if (j) baja(j); else pintarLista(); };
   try {
-    await abrirMicro(r => i >= 0 && medir(i, r));
-    i = alta('Micro PC');
-  } catch (e) { $('error').textContent = 'No puedo usar el micro: ' + e.name; }
+    const micro = await abrirMicro(r => j && medir(j, r), soltar);
+    const i = alta('pc', 'Micro PC', null);
+    if (i < 0) { micro.cerrar(); soltar(); } else j = jugadores[i];
+    $('error').textContent = '';
+  } catch (e) { $('error').textContent = 'No puedo usar el micro: ' + e.name; soltar(); }
 };
 
 /* ---------- Reproductor ---------- */
@@ -91,9 +168,10 @@ function mensaje(texto) {
   $('mensaje').classList.toggle('oculto', !texto);
 }
 
-function ponerYT(id, info) {
-  actual = info;
-  for (const j of jugadores) if (j) j.muestras = [];
+function ponerYT(cancion) {
+  actual = cancion;
+  apuntarCantada(cancion);
+  for (const j of jugadores) if (j) { j.total = j.voz = j.firme = 0; j.previo = null; }
   $('menu').classList.add('oculto');
   $('juego').classList.remove('oculto');
   mensaje('');
@@ -104,63 +182,69 @@ function ponerYT(id, info) {
   const div = document.createElement('div');
   $('escena').append(div);
   let yt = null, listo = false, parado = false;
+  const TOCA = 'Toca el vídeo para que empiece.';
+  const falla = texto => { if (!parado) { player.fallido = true; mensaje(texto); } };
   const crear = () => {
     if (parado) return;
     yt = new YT.Player(div, {
-      width: '100%', height: '100%', videoId: id, playerVars: { autoplay: 1, rel: 0, playsinline: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3 },
+      host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%', videoId: cancion.id, playerVars: { autoplay: 1, rel: 0, playsinline: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3 },
       events: {
-        onReady: () => listo = true,
+        onReady: () => {
+          listo = true;
+          setTimeout(() => !parado && !player.fallido && ![1, 3].includes(yt.getPlayerState()) && mensaje(TOCA), 4000);
+        },
+        onAutoplayBlocked: () => mensaje(TOCA),
         onStateChange: e => {
           // Sonando no se puede tocar (no saltan los botones de YouTube); antes sí, por si el navegador pide un toque.
-          if (e.data === 1) $('escena').classList.add('sonando');
+          if (e.data === 1) { $('escena').classList.add('sonando'); mensaje(''); }
           if (e.data === 0 && !parado) terminar();
         },
-        onError: () => mensaje('Este vídeo no se puede ver fuera de YouTube. Termina y prueba otra canción.')
+        onError: () => falla('Este vídeo no se puede ver fuera de YouTube. Termina y prueba otra canción.')
       }
     });
   };
   player = {
+    fallido: false,
     activo: () => listo && yt.getPlayerState() === 1,
     pausa: () => listo && (yt.getPlayerState() === 1 ? yt.pauseVideo() : yt.playVideo()),
     parar: () => { parado = true; yt?.destroy?.(); }
   };
-  cargarYT().then(crear, () => !parado && mensaje('No se puede conectar con YouTube. Comprueba internet.'));
+  cargarYT().then(crear, () => falla('No se puede conectar con YouTube. Comprueba internet, termina y vuelve a probar.'));
 }
 
 let apiYT = null;
 function cargarYT() {
   return apiYT ||= new Promise((ok, mal) => {
-    window.onYouTubeIframeAPIReady = ok;
     const s = document.createElement('script');
+    const fuera = () => { clearTimeout(plazo); s.remove(); apiYT = null; mal(); };
+    const plazo = setTimeout(fuera, 15000);
+    window.onYouTubeIframeAPIReady = () => { clearTimeout(plazo); ok(); };
     s.src = 'https://www.youtube.com/iframe_api';
-    s.onerror = () => { s.remove(); apiYT = null; mal(); };
+    s.onerror = fuera;
     document.head.append(s);
   });
 }
 cargarYT().catch(() => {});
 
 /* ---------- Puntuación ---------- */
-function medir(i, d) {
-  const j = jugadores[i];
-  if (!j || !d) return;
-  j.v = d.v;
-  if (jugando && player.activo()) j.muestras.push(typeof d.m === 'number' ? d.m : null);
-}
-
 // Sin partitura: cuánto cantas y si sostienes las notas. No sabe cuál es la melodía.
-function orientativa(s) {
-  let voz = 0, firme = 0;
-  s.forEach((m, k) => {
-    if (m === null) return;
-    voz++;
-    if (k && s[k - 1] !== null && Math.abs(m - s[k - 1]) < 0.6) firme++;
-  });
-  if (!voz) return 0;
-  const parte = voz / s.length;
-  return Math.round(10000 * (0.5 * Math.min(1, parte / 0.55) + 0.5 * firme / voz) * Math.min(1, parte / 0.2));
+function medir(j, d) {
+  j.ultimo = Date.now();
+  j.v = typeof d?.v === 'number' && d.v > 0 ? Math.min(1, d.v) : 0;
+  if (!jugando || !player.activo()) return;
+  const m = typeof d?.m === 'number' && d.m > 20 && d.m < 120 ? d.m : null;
+  j.total++;
+  if (m !== null) {
+    j.voz++;
+    if (j.previo !== null && Math.abs(m - j.previo) < 0.6) j.firme++;
+  }
+  j.previo = m;
 }
-
-const puntos = i => orientativa(jugadores[i].muestras);
+function puntos(j) {
+  if (!j.voz) return 0;
+  const parte = j.voz / j.total;
+  return Math.round(10000 * (0.5 * Math.min(1, parte / 0.55) + 0.5 * j.firme / j.voz) * Math.min(1, parte / 0.2));
+}
 
 /* ---------- Pantalla ---------- */
 const poner = (el, texto) => { if (el.textContent !== texto) el.textContent = texto; };
@@ -173,7 +257,7 @@ function dibujar() {
     p.classList.toggle('oculto', !j);
     if (!j) return;
     poner(p.children[0], j.nombre);
-    poner(p.children[1], String(puntos(i)));
+    poner(p.children[1], String(puntos(j)));
     p.children[2].firstChild.style.transform = `scaleX(${Math.min(1, j.v / 0.2)})`;
   });
 }
@@ -199,7 +283,7 @@ function animarResultados(res, mejor, empate) {
     const g = res.find(r => r.p === mejor);
     const cartel = document.createElement('p');
     cartel.id = 'ganador';
-    cartel.textContent = empate ? '¡Empate!' : '🏆 ¡Gana ' + $('final').querySelector(`.j${g.i} .columna`).firstChild.textContent + '!';
+    cartel.textContent = empate ? '¡Empate!' : '🏆 ¡Gana ' + g.nombre + '!';
     if (!empate) { cartel.className = 'j' + g.i; caja.querySelector('.res.j' + g.i).classList.add('gana'); }
     caja.querySelector('header').append(cartel);
     const colores = ['#ff8163', '#62ccff', '#ffc83d', '#fff4df'];
@@ -215,19 +299,21 @@ function animarResultados(res, mejor, empate) {
 
 function alMenu() {
   $('final').classList.add('oculto');
+  $('final').innerHTML = '';
   $('juego').classList.add('oculto');
   $('menu').classList.remove('oculto');
   $('escena').innerHTML = '';
-  pintarCanciones();
   $('buscar').select();
 }
 
 function terminar() {
   if (!jugando) return;
-  const res = jugadores.map((j, i) => j && { i, nombre: j.nombre, p: puntos(i) }).filter(Boolean);
+  if (player.fallido) { jugando = false; player.parar(); quitarAusentes(); return alMenu(); }
+  const res = jugadores.map((j, i) => j && { i, nombre: j.nombre, p: puntos(j) }).filter(Boolean);
   const mejor = Math.max(...res.map(r => r.p)), empate = res.length > 1 && res[0].p === res[1].p;
   jugando = false;
   player.parar();
+  quitarAusentes();
   $('final').innerHTML = `<header><h2></h2><p></p></header>` + (res.length ? '<div id="podio">' + res.map(r =>
     `<div class="res j${r.i}"><span class="p">0</span><span class="f">${frase(r.p)}</span>
      <div class="columna" style="--h:${r.p / 10000}">${r.nombre}${
@@ -239,7 +325,8 @@ function terminar() {
   $('final').classList.remove('oculto');
   animarResultados(res, mejor, empate);
   $('volver').focus();
-  $('volver').onclick = alMenu;
+  // El segundo clic de un doble clic en «Terminar» cae justo aquí: no cuenta.
+  $('volver').onclick = e => e.detail > 1 || alMenu();
 }
 
 $('empezar').onclick = cuentaAtras;

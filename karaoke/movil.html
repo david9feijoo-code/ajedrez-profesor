@@ -3,18 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin">
+<meta name="theme-color" content="#06201f">
 <meta name="robots" content="noindex,nofollow">
 <title>Micro · Karaoke Taboada</title>
+<link rel="icon" href="icono.svg" type="image/svg+xml">
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body class="movil">
-<div class="marca">Karaoke
-  <span class="taboada" aria-label="Taboada"><i>Ta</i><i>bo</i><i>a</i><i>da</i></span></div>
+<img class="logo" src="logo.svg" alt="Karaoke Taboada" width="748" height="208">
 <main>
   <h1 id="titulo">Tu móvil es el micro</h1>
   <div id="alta">
     <label for="nombre">¿Quién canta?</label>
-    <input type="text" id="nombre" placeholder="Tu nombre" maxlength="14" autocomplete="off" style="margin:.4rem 0 1rem">
+    <input type="text" id="nombre" placeholder="Tu nombre" maxlength="14" autocomplete="off">
     <button id="entrar" class="fuerte">Activar micro</button>
   </div>
   <p id="estado" role="status"></p>
@@ -27,75 +30,6 @@
 <p>Canta cerca del móvil y no bloquees la pantalla.</p>
 <script src="lib/peerjs.min.js"></script>
 <script src="voz.js"></script>
-<script>
-const $ = id => document.getElementById(id);
-const sala = new URLSearchParams(location.search).get('sala');
-const NOTAS = ['Do','Do#','Re','Re#','Mi','Fa','Fa#','Sol','Sol#','La','La#','Si'];
-let con, lleno = false;
-$('nombre').value = localStorage.getItem('nombre') || '';
-
-$('entrar').onclick = async () => {
-  if (!sala) return $('estado').textContent = 'Entra escaneando el QR de la pantalla.';
-  $('entrar').disabled = true;
-  try {
-    await abrirMicro(r => {
-      $('nivel').firstChild.style.transform = `scaleX(${Math.min(1, r.v / 0.2)})`;
-      $('nota').textContent = r.m === null ? '–' : NOTAS[((Math.round(r.m) % 12) + 12) % 12];
-      if (con && con.open) con.send(r);
-    });
-  } catch (e) {
-    $('entrar').disabled = false;
-    return $('estado').textContent = 'No puedo usar el micro: da permiso en el navegador (' + e.name + ').';
-  }
-  $('alta').classList.add('oculto');
-  $('directo').classList.remove('oculto');
-  navigator.wakeLock?.request('screen').catch(() => {});
-  conectar();
-};
-
-$('recargar').onclick = () => location.reload();
-function fallo(texto) {
-  $('estado').textContent = texto;
-  $('recargar').classList.remove('oculto');
-}
-
-function conectar() {
-  const nombre = $('nombre').value.trim() || 'Cantante';
-  localStorage.setItem('nombre', nombre);
-  enlazar(nombre, 1);
-}
-
-function enlazar(nombre, intento) {
-  $('estado').textContent = 'Conectando…';
-  const peer = new Peer(window.PEER_OPTS);
-  let hecho = false;
-  const reintentar = causa => {
-    if (hecho || lleno) return;
-    hecho = true;
-    clearTimeout(plazo);
-    peer.destroy();
-    if (intento < 3) {
-      $('estado').textContent = 'Reintentando… deja abierto el karaoke en el ordenador.';
-      return setTimeout(() => enlazar(nombre, intento + 1), 2000);
-    }
-    fallo(causa === 'peer-unavailable'
-      ? 'No encuentro la pantalla. Abre el karaoke en el ordenador y escanea su QR.'
-      : 'No consigo conectar. Pon el móvil en el mismo wifi que el ordenador.');
-  };
-  const plazo = setTimeout(() => reintentar('tiempo'), 7000);
-  peer.on('open', () => {
-    con = peer.connect('karaoke-' + sala, { metadata: { nombre } });
-    con.on('open', () => clearTimeout(plazo));
-    con.on('data', d => {
-      if (d.lleno) { lleno = true; return fallo('Ya hay dos cantantes.'); }
-      $('titulo').textContent = nombre;
-      document.body.classList.add('dentro', 'j' + d.jugador);
-      $('estado').textContent = 'Conectado';
-    });
-    con.on('close', () => hecho || lleno || fallo('Se ha cortado la conexión.'));
-  });
-  peer.on('error', e => reintentar(e.type));
-}
-</script>
+<script src="movil.js"></script>
 </body>
 </html>

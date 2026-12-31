@@ -1,5 +1,5 @@
-/* Fotos de fondo de la portada: las guardadas en este navegador o, si no hay, window.FOTOS. */
-let fotos = [], urlsFotos = [], turno = -1;
+/* Fotos de fondo de la portada: solo las guardadas en este navegador. */
+let fotos = [], turno = -1;
 
 async function guardadas() {
   const [claves, blobs] = await Promise.all([
@@ -10,11 +10,10 @@ async function guardadas() {
 async function cargarFotos() {
   let mias = [];
   try { mias = await guardadas(); } catch {}
-  urlsFotos.forEach(URL.revokeObjectURL);
-  urlsFotos = mias.map(f => URL.createObjectURL(f.blob));
-  fotos = urlsFotos.length ? urlsFotos : Array.isArray(window.FOTOS) ? window.FOTOS : [];
+  fotos.forEach(u => URL.revokeObjectURL(u));
+  fotos = mias.map(f => URL.createObjectURL(f.blob));
   $('minis').innerHTML = mias.map((f, i) =>
-    `<div><img src="${urlsFotos[i]}" alt="Foto ${i + 1}"><button data-k="${f.k}" aria-label="Quitar la foto ${i + 1}">Quitar</button></div>`).join('');
+    `<div><img loading="lazy" src="${fotos[i]}" alt="Foto ${i + 1}"><button data-k="${f.k}" aria-label="Quitar la foto ${i + 1}">Quitar</button></div>`).join('');
   $('quitarFotos').disabled = !mias.length;
   $('fotos').replaceChildren();
   $('menu').classList.toggle('confotos', !!fotos.length);
@@ -23,7 +22,7 @@ async function cargarFotos() {
 }
 
 async function pasarFoto() {
-  if (!fotos.length || $('menu').classList.contains('oculto') || document.hidden) return;
+  if (!fotos.length || $('menu').classList.contains('oculto') || document.hidden || pendiente) return;
   if (fotos.length === 1 && turno === 0) return;
   const lista = fotos, img = new Image();
   turno = (turno + 1) % fotos.length;
@@ -53,6 +52,7 @@ async function reducir(f) {
 }
 
 $('abrirFotos').onclick = () => { $('avisoFotos').textContent = ''; $('dlgFotos').showModal(); };
+$('dlgFotos').querySelector('[data-cerrar]').onclick = () => $('dlgFotos').close();
 $('elegirFotos').onclick = () => $('ficherosFoto').click();
 $('ficherosFoto').onchange = async e => {
   const fs = [...e.target.files], malas = [];
@@ -65,7 +65,7 @@ $('ficherosFoto').onchange = async e => {
     try { b = await reducir(f); } catch { malas.push(f.name); continue; }
     try { await enBD('fotos', 'readwrite', s => s.add(b)); }
     catch (err) {
-      aviso = sinSitio(err) ? 'No caben más fotos en este navegador.' : 'Este navegador no deja guardar fotos.';
+      aviso = err?.name === 'QuotaExceededError' ? 'No caben más fotos en este navegador.' : 'Este navegador no deja guardar fotos.';
       break;
     }
   }
