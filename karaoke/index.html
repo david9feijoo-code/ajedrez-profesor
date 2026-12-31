@@ -22,45 +22,22 @@
   </div>
   <div id="buscador">
     <input type="search" id="buscar" aria-label="Buscar canción" placeholder="Busca por título o artista" autocomplete="off" spellcheck="false" autofocus>
-    <div id="biblio">
-      <div><p id="resumen"></p><p id="error" role="alert"></p></div>
-      <button id="abrirBiblio">Importar UltraStar</button>
-    </div>
+    <p id="error" role="alert"></p>
     <div id="canciones"></div>
   </div>
 </section>
 
 <section id="juego" class="oculto">
   <div id="escena"></div>
-  <div id="rotulo"></div>
   <div id="mensaje" class="oculto"></div>
   <div class="cantante j0"><span class="nombre"></span><span class="puntos"></span><span class="voz"><i></i></span></div>
   <div class="cantante j1"><span class="nombre"></span><span class="puntos"></span><span class="voz"><i></i></span></div>
-  <canvas id="tonos"></canvas>
-  <div id="textos"><div id="letra"></div><div id="sig"></div></div>
   <div id="controles">
     <div><button id="pausa">Pausa</button><button id="fin">Terminar y puntuar</button></div>
-    <div id="sincro"><span>Letra</span><span class="pasos" id="pasosJuego"></span><button id="aqui" title="Púlsalo justo cuando empiece a cantarse la primera frase">Empieza ahora</button></div>
-    <p id="sinNotas">Sin puntuación: a esta canción le falta su .txt de UltraStar</p>
-    <label>Retardo del micro <input type="range" id="retardo" min="0" max="800" step="20" value="200"> <span id="ms">200 ms</span></label>
   </div>
 </section>
 
 <div id="final" class="oculto"></div>
-
-<dialog id="ficha"></dialog>
-
-<dialog id="dlgBiblio">
-  <h2>Importar canciones UltraStar</h2>
-  <p class="bloque">Con el archivo .txt de UltraStar la web conoce cada nota y puntúa si la clavas. Puedes elegir de una vez la carpeta con todas tus canciones: se quedan guardadas en este navegador.</p>
-  <div class="fila">
-    <button id="elegirCarpeta" class="fuerte">Elegir carpeta</button>
-    <button id="elegirArchivos">Elegir archivos sueltos</button>
-  </div>
-  <p class="bloque suave">Si no tienes el audio, basta con el .txt cuando la canción está en el catálogo o el .txt indica su vídeo: sonará desde YouTube. Los .txt se descargan en <a href="https://usdb.animux.de/" target="_blank" rel="noopener">usdb.animux.de</a> con una cuenta gratuita.</p>
-  <div id="informe" class="bloque" aria-live="polite"></div>
-  <div class="fila bloque aparte"><p id="espacio" class="suave" style="flex:1"></p><button data-cerrar>Cerrar</button></div>
-</dialog>
 
 <dialog id="dlgFotos">
   <h2>Fotos de fondo</h2>
@@ -73,17 +50,14 @@
     <span style="flex:1"></span><button data-cerrar>Cerrar</button>
   </div>
 </dialog>
-<input type="file" id="carpeta" webkitdirectory multiple hidden>
-<input type="file" id="archivos" multiple hidden>
 <input type="file" id="ficherosFoto" accept="image/*" multiple hidden>
 
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/qrcode.js"></script>
 <script src="voz.js"></script>
 <script src="canciones.js"></script>
-<script src="fotos.js"></script>
 <script src="app.js"></script>
-<script src="biblioteca.js"></script>
+<script src="buscador.js"></script>
 <script src="fondo.js"></script>
 </body>
 </html>
