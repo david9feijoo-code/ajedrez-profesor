@@ -53,6 +53,11 @@ footer{font-size:11px;opacity:.6;margin-top:8px}
 <label>Coronar <select id="corona"><option value="q">dama</option><option value="r">torre</option><option value="b">alfil</option><option value="n">caballo</option></select></label>
 <label><input type="checkbox" id="profe" checked> Avisarme de errores</label>
 </div>
+<form id="forma" class="fila" style="margin-top:8px">
+<input id="texto" placeholder="Tu duda para el profesor" autocomplete="off" style="flex:1;min-width:0;font:inherit;font-size:16px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px">
+<button>Preguntar</button><button type="button" id="repaso">Repasar partida</button>
+</form>
+<div id="enlace" style="margin-top:8px"></div>
 <div id="jugadas"></div>
 <footer>Motor: Stockfish (GPLv3). Piezas: Colin M.L. Burnett (CC BY-SA 3.0).</footer>
 </main>
@@ -87,8 +92,30 @@ const partes=u=>({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});
 const es=s=>s.replace(/N/g,'C').replace(/B/g,'A').replace(/R/g,'T').replace(/Q/g,'D').replace(/K/g,'R');
 function san(fen,uci){const c=new Chess(fen);return es(c.move(partes(uci)).san)}
 function linea(fen,pv){const c=new Chess(fen),o=[];try{for(const u of pv)o.push(es(c.move(partes(u)).san))}catch{}return o.join(' ')}
-let errores=[], sample=null, turnos=[], hablando=false;
+let analisis=null, errores=[], sample=null, turnos=[], hablando=false;
 
+function linea2(){return analisis&&analisis.fen===g.fen()?`Stockfish: evaluación ${analisis.cp.toFixed(1)} a mi favor; variante principal: ${analisis.pv}`:''}
+async function analizar(){
+  const fen=g.fen();if(g.isGameOver())return;
+  const a=await buscar(fen,{ms:900});
+  if(g.fen()===fen)analisis={fen,cp:(g.turn()===yo?a.cp:-a.cp)/100,pv:linea(fen,a.pv)};
+}
+// Debe ejecutarse dentro del toque: Safari no deja copiar después de esperar
+function consultar(duda){
+  const t=`Eres mi profesor de ajedrez. Tengo unos ${$('elo').value} de Elo y quiero mejorar lo máximo en el mínimo tiempo. Responde en español, breve, directo y con notación española (R D T A C). Corrígeme y enséñame el patrón. No inventes variantes: apóyate en los datos de Stockfish. No me des la mejor jugada si no la pido.
+
+Juego con ${yo==='w'?'blancas':'negras'}. Turno de las ${g.turn()==='w'?'blancas':'negras'}.
+FEN: ${g.fen()}
+PGN: ${g.history().length?g.pgn():'sin jugadas'}
+${linea2()}
+Mis errores en esta partida (según Stockfish): ${JSON.stringify(errores.slice(-6))}
+
+Mi duda: ${duda}`;
+  navigator.clipboard?.writeText(t).catch(()=>{});
+  const a=document.createElement('a');a.href='https://claude.ai/new?q='+encodeURIComponent(t);a.target='_blank';a.rel='noopener';
+  a.textContent='Abrir Claude con la pregunta (queda copiada: si no aparece, pégala)';a.style.color='inherit';
+  $('enlace').textContent='';$('enlace').append(a);
+}
 function pintar(){
   const t=$('tablero');t.textContent='';
   const h=g.history({verbose:true}).slice(-1)[0];
@@ -126,7 +153,7 @@ async function rival(){
     const r=await buscar(g.fen(),{elo:+$('elo').value,ms:900});
     if(k!==gen)return;
     g.move(partes(r.uci));guardar();pintar();
-    if(!final())decir((g.inCheck()?'Jaque. ':'')+'Te toca.');
+    if(!final()){decir((g.inCheck()?'Jaque. ':'')+'Te toca.');analizar()}
   }
   ocupado=false;
 }
@@ -148,6 +175,7 @@ async function jugar(from,to){
       const e=$('estado');e.textContent=`Ojo: con ${es(legal.san)} pierdes unas ${(perdida/100).toFixed(1)} unidades de ventaja. Piensa qué amenaza el rival. `;
       const s=document.createElement('button');s.textContent='Seguir así';s.onclick=()=>{if(k===gen)rival()};e.append(s);
       const w=document.createElement('button');w.textContent='Ver el castigo';w.onclick=()=>{w.replaceWith(document.createTextNode(' El rival seguiría: '+info.castigo))};e.append(' ',w);
+      const q=document.createElement('button');q.textContent='Explícamelo';q.onclick=()=>consultar('¿Por qué es mala mi jugada '+info.jugada+' (jugada '+info.numero+')? Explícame qué debí ver.');e.append(' ',q);
       
       return; // queda bloqueado hasta Seguir o Deshacer
     }
@@ -190,6 +218,8 @@ $('nueva').onclick=()=>{
   gen++;g=new Chess();errores=[];turnos=[];yo=$('color').value;sel=null;ocupado=false;guardar();pintar();
   if(yo==='b')rival();else decir('Te toca.');
 };
+$('forma').onsubmit=e=>{e.preventDefault();consultar($('texto').value.trim()||'¿Qué debo pensar en esta posición?')};
+$('repaso').onclick=()=>consultar('Repasa mi partida: los 2 o 3 errores que más me cuestan y un ejercicio concreto para cada uno.');
 $('copiar').onclick=async()=>{
   try{await navigator.clipboard.writeText(g.pgn());decir('PGN copiado.')}catch{decir(g.pgn())}
 };
