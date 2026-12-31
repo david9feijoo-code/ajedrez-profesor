@@ -15,7 +15,7 @@ body{margin:0;background:var(--fondo);color:var(--crema);font:1rem/1.4 Bricolage
 h1,h2,p{margin:0}
 h2{line-height:1.15;text-wrap:balance}
 button,input{font:inherit;color:inherit}
-button{border:0;border-radius:var(--radio);padding:.6em 1.1em .75em;font-weight:700;background:var(--panel2);color:var(--crema);box-shadow:var(--canto);cursor:pointer}
+button{border:0;border-radius:var(--radio);padding:.6em 1.1em .75em;font-weight:700;background:var(--panel2);color:var(--crema);box-shadow:var(--canto);cursor:pointer;transition:background .15s}
 button:hover{background:var(--linea)}
 button:active{transform:translateY(.1rem);box-shadow:none}
 button.fuerte{background:var(--sol);color:var(--tinta);font-weight:800}
@@ -28,14 +28,20 @@ input::placeholder{color:var(--suave);opacity:1}
 .oculto{display:none!important}
 .suave{color:var(--suave)}
 .aviso{color:var(--sol);font-weight:600}
+.aviso:empty{display:none}
 .logo{display:block;width:100%;height:auto}
+
+/* Cada pantalla entra con un fundido corto */
+#menu,#espera,#juego,#final{animation:entra .35s ease-out}
+@keyframes entra{from{opacity:0}}
 
 /* ---------- Portada ---------- */
 #menu{position:relative;display:grid;grid-template-columns:18rem minmax(0,1fr);gap:2.4rem;height:100vh;height:100dvh;padding:1.6rem 2rem}
 #sala{display:flex;flex-direction:column;min-height:0}
 #sala h1{margin-bottom:1.2rem}
+#guia{font-size:1.1rem;line-height:1.3;text-wrap:balance}
 #lista{display:grid;gap:.45rem;margin:.9rem 0 .7rem}
-.plaza{border-radius:var(--radio);padding:.5rem .8rem .65rem;font-weight:600;border:.12rem dashed var(--linea);color:var(--suave)}
+.plaza{overflow-wrap:anywhere;border-radius:var(--radio);padding:.5rem .8rem .65rem;font-weight:600;border:.12rem dashed var(--linea);color:var(--suave)}
 .plaza.llena{background:var(--color);border-color:transparent;border-style:solid;background-clip:border-box;box-shadow:var(--canto);color:var(--tinta);font-weight:800;font-size:1.15rem;text-transform:uppercase}
 #microPC{font-size:.9rem;align-self:start}
 #abrirFotos{align-self:start;margin-top:auto;padding:.3em 0;background:none;box-shadow:none;font-size:.85rem;font-weight:600;color:var(--suave);text-decoration:underline;text-underline-offset:.2em}
@@ -44,10 +50,12 @@ input::placeholder{color:var(--suave);opacity:1}
 #buscador{display:flex;flex-direction:column;min-height:0;min-width:0}
 #busqueda{display:flex;gap:.7rem;padding-right:.5rem;margin-bottom:.6rem}
 #buscar{flex:1;min-width:0;font-size:1.45rem;font-weight:600;padding:.55em .8em}
+#buscar:focus-visible{outline:0;border-color:var(--sol);box-shadow:0 0 0 .08rem var(--sol)}
 #azar{flex:none;font-size:1.15rem}
 #error{color:var(--sol);font-weight:600}
-#canciones{flex:1;min-height:0;overflow-y:auto;scrollbar-color:var(--linea) transparent;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem .7rem;align-content:start;padding:.2rem .5rem 1rem .2rem}
-#canciones>p{grid-column:1/-1}
+#canciones{flex:1;min-height:0;overflow-y:auto;scrollbar-color:var(--linea) transparent;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem .7rem;align-content:start;margin-left:-.25rem;padding:.25rem .5rem 2.4rem .25rem;-webkit-mask:linear-gradient(#000 calc(100% - 2.4rem),#0000);mask:linear-gradient(#000 calc(100% - 2.4rem),#0000)}
+#canciones>.vacio{grid-column:1/-1;margin:1.6rem .8rem;font-size:1.15rem;color:var(--suave)}
+.vacio b{display:block;font-size:1.6rem;color:var(--crema)}
 .tocar{text-align:left;font-weight:400;padding:.45rem .8rem .55rem;background:var(--panel);min-width:0;content-visibility:auto;contain-intrinsic-size:auto 3.4rem}
 .tocar b,.tocar small{display:block;line-height:1.2;overflow-wrap:anywhere}
 .tocar b{font-size:1.15rem}
@@ -81,13 +89,20 @@ dialog .aparte{border-top:.1rem solid var(--linea);padding-top:1.1rem}
 /* ---------- Sala de espera ---------- */
 #espera{position:fixed;inset:0;z-index:4;background:var(--fondo);display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:1rem;padding:1rem;text-align:center;overflow:auto}
 #espera,#final{-webkit-user-select:none;user-select:none}
-#espera h2{font-size:2.3rem;font-weight:800}
+#espera:focus{outline:0}
+#espera header{padding:0 11rem}
+#espera h2{font-size:2.6rem;font-weight:800}
+#espera header p{font-size:1.25rem;color:var(--suave)}
+#espera>p{font-size:1.25rem;font-weight:600}
 #qr{background:#fff;padding:.9rem;border-radius:1rem;border-bottom:.5rem solid var(--sol);width:min(21rem,42vh);flex:none}
 #qr svg{display:block;width:100%;height:auto}
-#listaEspera{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;width:min(36rem,94vw)}
-#espera footer{display:flex;gap:.8rem}
-#cuenta{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6rem;background:#06201ff2}
-#cuenta b{display:grid;place-items:center;width:1.35em;height:1.35em;font-size:11rem;line-height:1;font-weight:800;border-radius:.16em;background:var(--sol);color:var(--tinta);box-shadow:inset 0 -.09em 0 #0000003d;animation:estalla .6s cubic-bezier(.2,1.8,.4,1)}
+#listaEspera{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;width:min(36rem,100%)}
+#espera footer{display:flex;gap:.8rem;font-size:1.1rem}
+/* La cuenta ocupa el sitio del código: título, cantantes y «Cambiar canción» no se mueven de la vista */
+#cuenta{display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.4rem;min-height:min(21rem,47vh)}
+.contando #cuenta{display:flex}
+.contando>#qr,.contando>p,.contando #empezar{display:none}
+#cuenta b{display:grid;place-items:center;width:1.35em;height:1.35em;font-size:9.5rem;line-height:1;font-weight:800;border-radius:.16em;background:var(--sol);color:var(--tinta);box-shadow:inset 0 -.09em 0 #0000003d;animation:estalla .6s cubic-bezier(.2,1.8,.4,1)}
 #cuenta span{font-size:2rem;font-weight:800;text-transform:uppercase}
 /* La marca acompaña arriba a la izquierda en la espera y en los resultados */
 #esquina{display:none;position:fixed;z-index:6;top:1.6rem;left:2rem;width:10rem}
@@ -99,6 +114,7 @@ dialog .aparte{border-top:.1rem solid var(--linea);padding-top:1.1rem}
 #juego>*{position:relative;z-index:1}
 #escena{grid-area:1/1/auto/-1;justify-self:center;height:100%;max-width:100%;min-height:0;aspect-ratio:16/9;overflow:hidden;background:var(--fondo);border-radius:var(--radio)}
 #escena>*{position:absolute;inset:0;width:100%;height:100%;border:0}
+#escena>p{display:grid;place-items:center;font-size:1.4rem;font-weight:600;color:var(--suave)}
 #escena.sonando iframe{pointer-events:none}
 /* No tapa los toques: debajo está el botón del vídeo */
 #mensaje{grid-area:1/1/auto/-1;place-self:end center;margin-bottom:2rem;z-index:2;pointer-events:none;background:var(--crema);color:var(--tinta);padding:1rem 1.4rem;border-radius:var(--radio);font-size:1.2rem;font-weight:600;max-width:32rem;text-align:center}
@@ -120,21 +136,24 @@ dialog .aparte{border-top:.1rem solid var(--linea);padding-top:1.1rem}
 #final header{padding:0 11rem}
 #final h2{font-size:2.3rem;font-weight:800}
 #final header p{font-size:1.15rem;color:var(--suave)}
-#podio{display:flex;justify-content:center;align-items:stretch;gap:3rem;min-height:0}
-.res{display:flex;flex-direction:column;justify-content:flex-end;width:min(24rem,44vw);min-height:0}
+#podio{display:flex;justify-content:center;align-items:stretch;gap:3rem;min-height:0;padding-top:1.2rem}
+.res{display:flex;flex-direction:column;justify-content:flex-end;flex:0 1 24rem;min-width:0;min-height:0}
 .res .p{font-size:5.6rem;font-weight:800;line-height:1;color:var(--color);font-variant-numeric:tabular-nums}
 .res .f{font-size:1.6rem;font-weight:700;margin:.15rem 0 .8rem}
 /* Cada columna es una torre de cubos */
-.res .columna{height:calc(var(--h)*(100vh - 25rem));min-height:4.6rem;color:var(--tinta);border-radius:var(--radio) var(--radio) 0 0;padding:.6rem 1rem;font-size:1.9rem;font-weight:800;line-height:1.1;text-transform:uppercase;overflow-wrap:anywhere;animation:sube 1.1s cubic-bezier(.2,.8,.2,1) both;
+.res .columna{flex:none;height:calc(var(--h)*(100% - 9rem));min-height:4.6rem;color:var(--tinta);border-radius:var(--radio) var(--radio) 0 0;padding:.6rem .8rem;font-size:1.6rem;font-weight:800;line-height:1.1;text-transform:uppercase;overflow-wrap:anywhere;animation:sube 1.1s cubic-bezier(.2,.8,.2,1) both;
   background:repeating-linear-gradient(#0000 0 4.35rem,#0000003d 0 4.6rem,var(--fondo) 0 4.95rem),var(--color)}
 .res .columna small{display:block;font-size:1.05rem;font-weight:700;margin-top:.2rem;text-transform:none}
 #final footer{border-top:.25rem solid var(--crema);padding-top:1rem;display:flex;align-items:center;justify-content:center;gap:1.5rem}
 #volver{font-size:1.25rem}
 #final .nadie{align-self:center;font-size:2.2rem;font-weight:700}
 #final.contando .f,#final.contando small{visibility:hidden}
-#final #ganador{font-size:3.4rem;font-weight:800;line-height:1.1;color:var(--color,var(--sol));text-transform:uppercase;animation:estalla .7s cubic-bezier(.2,1.8,.4,1) both}
+/* Su hueco está reservado desde el principio para que las torres no salten al anunciarlo */
+#ganador{width:fit-content;max-width:100%;margin:.6rem auto 0;padding:.3rem 1.4rem .6rem;border-radius:var(--radio);background:var(--color,var(--sol));box-shadow:inset 0 -.3rem 0 #0000003d;color:var(--tinta);font-size:2.6rem;font-weight:800;line-height:1.1;text-transform:uppercase;overflow-wrap:anywhere;visibility:hidden}
+#ganador:empty:before{content:"\a0"}
+#ganador.ya{visibility:visible;animation:estalla .7s cubic-bezier(.2,1.8,.4,1) both}
 .res.gana .columna{filter:drop-shadow(0 0 1.6rem var(--color))}
-.confeti{position:absolute;top:-2rem;width:1rem;height:1rem;border-radius:.2rem;box-shadow:inset 0 -.15rem 0 #0000003d;pointer-events:none;animation:cae linear forwards}
+.confeti{position:absolute;z-index:-1;top:-2rem;width:1rem;height:1rem;border-radius:.2rem;box-shadow:inset 0 -.15rem 0 #0000003d;pointer-events:none;animation:cae linear forwards}
 @keyframes sube{from{clip-path:inset(100% 0 0)}to{clip-path:inset(-3rem)}}
 @keyframes estalla{from{transform:scale(.2);opacity:0}}
 @keyframes cae{to{transform:translateY(110vh) rotate(720deg)}}
@@ -147,7 +166,9 @@ dialog .aparte{border-top:.1rem solid var(--linea);padding-top:1.1rem}
 .movil input{font-size:1.4rem;margin:.4rem 0 1rem}
 .movil button{font-size:1.3rem;padding:.8em 1em .95em;width:100%}
 #estado{font-weight:700;min-height:1.4em}
-#titulo{font-size:2.6rem;font-weight:800;line-height:1.05;overflow-wrap:anywhere}
+#titulo{font-size:2.6rem;font-weight:800;line-height:1.05;overflow-wrap:anywhere;text-wrap:balance}
+/* El medidor solo se ve cuando la pantalla está recibiendo la voz */
+.movil:not(.dentro) #directo{display:none}
 #nota{font-size:7.5rem;font-weight:800;line-height:1;margin:.1em 0}
 #nivel{--paso:1.8rem;height:1.6rem;background:#0b1e1d33}
 #nivel i{background:currentColor}
@@ -160,19 +181,33 @@ dialog .aparte{border-top:.1rem solid var(--linea);padding-top:1.1rem}
   #menu{grid-template-columns:minmax(0,1fr);height:auto;min-height:100vh;align-content:start;padding:1.2rem}
   #sala .logo{max-width:22rem}
   #fotos{position:fixed}
+  #sala{display:grid;grid-template-columns:1fr auto;align-items:center}
+  #sala h1,#guia,#lista{grid-column:1/-1}
+  #lista{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .plaza{padding-inline:.6rem;font-size:.85rem}
+  .plaza.llena{font-size:1rem}
+  #microPC{justify-self:start}
+  #abrirFotos{margin:0;grid-column:2}
   #busqueda{flex-wrap:wrap;padding-right:0}
   #buscar{flex-basis:100%}
   #azar{flex:1}
-  #canciones{grid-template-columns:minmax(0,1fr);overflow:visible;padding-inline:0}
+  #canciones{grid-template-columns:minmax(0,1fr);overflow:visible;margin:0;padding-inline:0;-webkit-mask:none;mask:none}
   #juego{grid-template:auto auto auto/1fr 1fr;align-content:center}
   #escena{height:auto;width:100%}
   .cantante.j1{grid-column:2}
-  .cantante .puntos{font-size:1.8rem}
+  .cantante{align-self:stretch}
+  .cantante .nombre{font-size:1.05rem}
+  .cantante .puntos{font-size:2.2rem}
   #controles{grid-area:3/1/auto/-1}
   #espera:not(.oculto)~#esquina,#final:not(.oculto)~#esquina{display:none}
-  #final header{padding:0}
+  #espera header,#final header{padding:0}
   #podio{gap:1rem}
-  .res .p{font-size:3.4rem}
+  .res{max-width:14rem}
+  .res .p{font-size:3.2rem}
+  .res .f{font-size:1.2rem;line-height:1.2}
+  .res .columna{font-size:1.15rem;padding-inline:.4rem}
+  #ganador{font-size:1.7rem}
+  #final{padding-inline:1.2rem}
   #final footer{flex-wrap:wrap}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.confeti{display:none}}

@@ -17,7 +17,7 @@
   <h1 id="titulo">Tu móvil es el micro</h1>
   <div id="alta">
     <label for="nombre">¿Quién canta?</label>
-    <input type="text" id="nombre" placeholder="Tu nombre" maxlength="14" autocomplete="off">
+    <input type="text" id="nombre" placeholder="Tu nombre" maxlength="14" autocomplete="off" enterkeyhint="go">
     <button id="entrar" class="fuerte">Activar micro</button>
   </div>
   <p id="estado" role="status"></p>
@@ -25,7 +25,7 @@
     <div id="nota">–</div>
     <div id="nivel"><i></i></div>
   </div>
-  <button id="recargar" class="oculto">Volver a conectar</button>
+  <button id="recargar" class="fuerte oculto">Volver a conectar</button>
 </main>
 <p>Canta cerca del móvil y no bloquees la pantalla.</p>
 <script src="lib/peerjs.min.js"></script>

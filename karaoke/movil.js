@@ -35,6 +35,7 @@ $('entrar').onclick = async () => {
   $('estado').textContent = 'Conectando…';
   recuperar();
 };
+$('nombre').onkeydown = e => { if (e.key === 'Enter') { $('nombre').blur(); $('entrar').click(); } };
 
 // Al volver de un bloqueo de pantalla, una llamada u otra aplicación se rehace lo que se haya perdido.
 let recuperando = false;
@@ -99,14 +100,14 @@ function enlazar() {
       if (d.lleno) {
         cortar();
         activo = false;
-        return fallo('Ya hay dos cantantes.');
+        return fallo('Ya hay dos cantantes. Cuando uno lo deje, vuelve a conectar.');
       }
       if (d.jugador !== 0 && d.jugador !== 1) return;
       dentro = true;
       clearTimeout(plazo);
       $('titulo').textContent = nombre;
       document.body.classList.add('dentro', 'j' + d.jugador);
-      $('estado').textContent = 'Conectado';
+      $('estado').textContent = 'Conectado. Mira la pantalla y canta.';
       $('recargar').classList.add('oculto');
     });
     c.on('close', () => caido('corte'));

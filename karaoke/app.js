@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const jugadores = [null, null];
-let actual = null, player = null, jugando = false, pendiente = null, reloj = 0;
+let posicion = 0, actual = null, player = null, jugando = false, pendiente = null, reloj = 0;
 
 const limpio = s => String(s).replace(/[<>&"]/g, '');
 
@@ -97,7 +97,9 @@ setInterval(() => {
 function pintarLista() {
   $('lista').innerHTML = $('listaEspera').innerHTML = jugadores.map((j, i) =>
     `<div class="plaza j${i} ${j ? 'llena' : ''}">${j ? j.nombre : 'Cantante ' + (i + 1) + ', esperando'}</div>`).join('');
-  $('microPC').disabled = microPC || !jugadores.includes(null);
+  $('microPC').disabled = microPC;
+  $('microPC').classList.toggle('oculto', !jugadores.includes(null));
+  $('guia').textContent = jugadores.includes(null) ? 'Elige una canción y escanead el código que salga.' : '¡Estáis los dos! Elige una canción.';
   revisarEspera();
 }
 
@@ -105,10 +107,12 @@ function pintarLista() {
 function preparar(cancion) {
   if (pendiente || jugando) return;
   pendiente = cancion;
+  posicion = scrollY;
   $('espera').querySelector('h2').textContent = cancion.t;
   $('espera').querySelector('header p').textContent = cancion.a;
   $('espera').classList.remove('oculto');
   $('menu').inert = true;
+  $('espera').focus();
   cargarYT().catch(() => {});
   revisarEspera();
 }
@@ -133,13 +137,13 @@ function cuentaAtras() {
     $('cuenta').innerHTML = `<b>${n--}</b><span>¡Preparados!</span>`;
     reloj = setTimeout(paso, 1000);
   };
-  $('cuenta').classList.remove('oculto');
+  $('espera').classList.add('contando');
   paso();
 }
 function pararCuenta() {
   clearTimeout(reloj);
   reloj = 0;
-  $('cuenta').classList.add('oculto');
+  $('espera').classList.remove('contando');
 }
 function salirEspera() {
   pararCuenta();
@@ -168,6 +172,13 @@ function mensaje(texto) {
   $('mensaje').classList.toggle('oculto', !texto);
 }
 
+function ajustarControles(fallo) {
+  $('pausa').textContent = 'Pausa';
+  $('pausa').classList.toggle('oculto', fallo);
+  $('fin').textContent = fallo ? 'Elegir otra canción' : 'Terminar y puntuar';
+  $('fin').classList.toggle('fuerte', fallo);
+}
+
 function ponerYT(cancion) {
   actual = cancion;
   apuntarCantada(cancion);
@@ -175,7 +186,8 @@ function ponerYT(cancion) {
   $('menu').classList.add('oculto');
   $('juego').classList.remove('oculto');
   mensaje('');
-  $('escena').innerHTML = '';
+  ajustarControles(false);
+  $('escena').innerHTML = '<p>Cargando el vídeo…</p>';
   $('escena').classList.remove('sonando');
   document.activeElement?.blur();
   jugando = true;
@@ -183,7 +195,13 @@ function ponerYT(cancion) {
   $('escena').append(div);
   let yt = null, listo = false, parado = false;
   const TOCA = 'Toca el vídeo para que empiece.';
-  const falla = texto => { if (!parado) { player.fallido = true; mensaje(texto); } };
+  const falla = texto => {
+    if (parado) return;
+    player.fallido = true;
+    $('escena').querySelector('p')?.remove();
+    mensaje(texto);
+    ajustarControles(true);
+  };
   const crear = () => {
     if (parado) return;
     yt = new YT.Player(div, {
@@ -196,10 +214,11 @@ function ponerYT(cancion) {
         onAutoplayBlocked: () => mensaje(TOCA),
         onStateChange: e => {
           // Sonando no se puede tocar (no saltan los botones de YouTube); antes sí, por si el navegador pide un toque.
+          if (e.data === 1 || e.data === 2) $('pausa').textContent = e.data === 1 ? 'Pausa' : 'Seguir';
           if (e.data === 1) { $('escena').classList.add('sonando'); mensaje(''); }
           if (e.data === 0 && !parado) terminar();
         },
-        onError: () => falla('Este vídeo no se puede ver fuera de YouTube. Termina y prueba otra canción.')
+        onError: () => falla('Este vídeo no se puede ver fuera de YouTube. Prueba con otra canción.')
       }
     });
   };
@@ -209,7 +228,7 @@ function ponerYT(cancion) {
     pausa: () => listo && (yt.getPlayerState() === 1 ? yt.pauseVideo() : yt.playVideo()),
     parar: () => { parado = true; yt?.destroy?.(); }
   };
-  cargarYT().then(crear, () => falla('No se puede conectar con YouTube. Comprueba internet, termina y vuelve a probar.'));
+  cargarYT().then(crear, () => falla('No se puede conectar con YouTube. Comprueba internet y vuelve a probar.'));
 }
 
 let apiYT = null;
@@ -281,11 +300,10 @@ function animarResultados(res, mejor, empate) {
     caja.classList.remove('contando');
     if (res.length < 2) return;
     const g = res.find(r => r.p === mejor);
-    const cartel = document.createElement('p');
-    cartel.id = 'ganador';
-    cartel.textContent = empate ? '¡Empate!' : '🏆 ¡Gana ' + g.nombre + '!';
-    if (!empate) { cartel.className = 'j' + g.i; caja.querySelector('.res.j' + g.i).classList.add('gana'); }
-    caja.querySelector('header').append(cartel);
+    const cartel = $('ganador');
+    cartel.textContent = empate ? '¡Empate!' : '¡Gana ' + g.nombre + '!';
+    if (!empate) { cartel.classList.add('j' + g.i); caja.querySelector('.res.j' + g.i).classList.add('gana'); }
+    cartel.classList.add('ya');
     const colores = ['#ff8163', '#62ccff', '#ffc83d', '#fff4df'];
     for (let i = 0; i < 90; i++) {
       const c = document.createElement('i');
@@ -297,13 +315,19 @@ function animarResultados(res, mejor, empate) {
   requestAnimationFrame(paso);
 }
 
+// La búsqueda y la posición siguen donde estaban; con teclado, escribir empieza otra búsqueda.
+function volverALista() {
+  if (!matchMedia('(max-width:820px)').matches) { $('buscar').focus({ preventScroll: true }); $('buscar').select(); }
+  scrollTo(0, posicion);
+}
+
 function alMenu() {
   $('final').classList.add('oculto');
   $('final').innerHTML = '';
   $('juego').classList.add('oculto');
   $('menu').classList.remove('oculto');
   $('escena').innerHTML = '';
-  $('buscar').select();
+  volverALista();
 }
 
 function terminar() {
@@ -314,7 +338,7 @@ function terminar() {
   jugando = false;
   player.parar();
   quitarAusentes();
-  $('final').innerHTML = `<header><h2></h2><p></p></header>` + (res.length ? '<div id="podio">' + res.map(r =>
+  $('final').innerHTML = `<header><h2></h2><p></p>${res.length > 1 ? '<div id="ganador" role="status"></div>' : ''}</header>` + (res.length ? '<div id="podio">' + res.map(r =>
     `<div class="res j${r.i}"><span class="p">0</span><span class="f">${frase(r.p)}</span>
      <div class="columna" style="--h:${r.p / 10000}">${r.nombre}${
       res.length > 1 ? `<small>${empate ? 'Empate' : r.p === mejor ? 'Gana el duelo' : 'Pide la revancha'}</small>` : ''}</div></div>`).join('') + '</div>'
@@ -329,7 +353,10 @@ function terminar() {
   $('volver').onclick = e => e.detail > 1 || alMenu();
 }
 
-$('empezar').onclick = cuentaAtras;
-$('cancelar').onclick = () => { salirEspera(); $('buscar').select(); };
+// El segundo clic de un doble clic en una canción puede caer sobre estos botones: no cuenta.
+$('empezar').onclick = e => e.detail > 1 || cuentaAtras();
+const cancelar = () => { salirEspera(); volverALista(); };
+$('cancelar').onclick = e => e.detail > 1 || cancelar();
+addEventListener('keydown', e => { if (e.key === 'Escape' && pendiente) cancelar(); });
 $('fin').onclick = terminar;
 $('pausa').onclick = () => player.pausa();

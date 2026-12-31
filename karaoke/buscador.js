@@ -26,7 +26,7 @@ function pintarCanciones() {
   filas = indice.filter(c => pal.every(p => c.clave.includes(p)));
   $('canciones').innerHTML = filas.map((c, i) =>
     `<button class="tocar" data-f="${i}"><b>${esc(c.t)}</b><small>${esc(c.a)}</small></button>`).join('')
-    || '<p>No hay ninguna canción con ese nombre.</p>';
+    || '<p class="vacio"><b>No está en la lista.</b> Prueba con otra palabra del título o con el artista.</p>';
 }
 $('buscar').oninput = () => { $('canciones').scrollTop = 0; pintarCanciones(); };
 $('canciones').onclick = e => {

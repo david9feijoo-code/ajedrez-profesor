@@ -16,7 +16,7 @@
   <div id="fotos" aria-hidden="true"></div>
   <div id="sala">
     <h1><img class="logo" src="logo.svg" alt="Karaoke Taboada" width="748" height="208"></h1>
-    <p>Elige una canción y escanead el código que salga.</p>
+    <p id="guia">Elige una canción y escanead el código que salga.</p>
     <div id="lista"></div>
     <button id="microPC">Usar el micro del ordenador</button>
     <button id="abrirFotos">Fotos de fondo</button>
@@ -29,14 +29,14 @@
   </div>
 </section>
 
-<div id="espera" class="oculto">
+<div id="espera" class="oculto" tabindex="-1">
   <header><h2></h2><p></p></header>
   <div id="qr"></div>
+  <div id="cuenta" aria-live="assertive"></div>
   <p>Escanead con el móvil para usarlo de micro. Caben dos.</p>
   <p id="aviso" class="aviso"></p>
   <div id="listaEspera"></div>
   <footer><button id="empezar" class="fuerte">Empezar ya</button><button id="cancelar">Cambiar canción</button></footer>
-  <div id="cuenta" class="oculto" aria-live="assertive"></div>
 </div>
 
 <section id="juego" class="oculto">
