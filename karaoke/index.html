@@ -13,9 +13,7 @@
   <div id="sala">
     <h1 class="marca" aria-label="Karaoke Taboada">Karaoke
       <span class="taboada" aria-hidden="true"><i>Ta</i><i>bo</i><i>a</i><i>da</i></span></h1>
-    <div id="qr"></div>
-    <p>Escanead el código con el móvil para usarlo de micro. Caben dos.</p>
-    <p id="aviso"></p>
+    <p>Elige una canción y escanead el código que salga.</p>
     <div id="lista"></div>
     <button id="microPC">Usar el micro del ordenador</button>
     <button id="abrirFotos">Fotos de fondo</button>
@@ -26,6 +24,16 @@
     <div id="canciones"></div>
   </div>
 </section>
+
+<div id="espera" class="oculto">
+  <header><h2></h2><p></p></header>
+  <div id="qr"></div>
+  <p>Escanead con el móvil para usarlo de micro. Caben dos.</p>
+  <p id="aviso" class="aviso"></p>
+  <div id="listaEspera"></div>
+  <footer><button id="empezar" class="fuerte">Empezar ya</button><button id="cancelar">Cambiar canción</button></footer>
+  <div id="cuenta" class="oculto" aria-live="assertive"></div>
+</div>
 
 <section id="juego" class="oculto">
   <div id="escena"></div>

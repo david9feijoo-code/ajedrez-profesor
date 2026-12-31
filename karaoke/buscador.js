@@ -31,7 +31,7 @@ function pintarCanciones() {
 $('buscar').oninput = () => { $('canciones').scrollTop = 0; pintarCanciones(); };
 $('canciones').onclick = e => {
   const b = e.target.closest('[data-f]');
-  if (b) ponerYT(filas[b.dataset.f].id, filas[b.dataset.f]);
+  if (b) preparar(filas[b.dataset.f]);
 };
 $('menu').onkeydown = e => {
   const lista = [...$('canciones').querySelectorAll('.tocar')], k = lista.indexOf(document.activeElement);

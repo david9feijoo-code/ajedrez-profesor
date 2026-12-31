@@ -62,19 +62,39 @@ function fallo(texto) {
 function conectar() {
   const nombre = $('nombre').value.trim() || 'Cantante';
   localStorage.setItem('nombre', nombre);
+  enlazar(nombre, 1);
+}
+
+function enlazar(nombre, intento) {
   $('estado').textContent = 'Conectando…';
   const peer = new Peer(window.PEER_OPTS);
+  let hecho = false;
+  const reintentar = causa => {
+    if (hecho || lleno) return;
+    hecho = true;
+    clearTimeout(plazo);
+    peer.destroy();
+    if (intento < 3) {
+      $('estado').textContent = 'Reintentando… deja abierto el karaoke en el ordenador.';
+      return setTimeout(() => enlazar(nombre, intento + 1), 2000);
+    }
+    fallo(causa === 'peer-unavailable'
+      ? 'No encuentro la pantalla. Abre el karaoke en el ordenador y escanea su QR.'
+      : 'No consigo conectar. Pon el móvil en el mismo wifi que el ordenador.');
+  };
+  const plazo = setTimeout(() => reintentar('tiempo'), 7000);
   peer.on('open', () => {
     con = peer.connect('karaoke-' + sala, { metadata: { nombre } });
+    con.on('open', () => clearTimeout(plazo));
     con.on('data', d => {
       if (d.lleno) { lleno = true; return fallo('Ya hay dos cantantes.'); }
       $('titulo').textContent = nombre;
       document.body.classList.add('dentro', 'j' + d.jugador);
       $('estado').textContent = 'Conectado';
     });
-    con.on('close', () => lleno || fallo('Se ha cortado la conexión.'));
+    con.on('close', () => hecho || lleno || fallo('Se ha cortado la conexión.'));
   });
-  peer.on('error', e => fallo('Error de conexión: ' + e.type + '.'));
+  peer.on('error', e => reintentar(e.type));
 }
 </script>
 </body>

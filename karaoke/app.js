@@ -6,7 +6,8 @@ let actual = null, player = null, jugando = false;
 const limpio = s => String(s).replace(/[<>&"]/g, '');
 
 /* ---------- Conexión de los móviles ---------- */
-const sala = Math.random().toString(36).slice(2, 8);
+const sala = sessionStorage.getItem('sala') || Math.random().toString(36).slice(2, 8);
+sessionStorage.setItem('sala', sala);
 const enlace = new URL('movil.html?sala=' + sala, location.href).href;
 const qr = qrcode(0, 'M');
 qr.addData(enlace); qr.make();
@@ -15,6 +16,8 @@ if (location.protocol !== 'https:')
   $('aviso').textContent = 'Para usar móviles la página tiene que abrirse desde internet (https).';
 
 const peer = new Peer('karaoke-' + sala, window.PEER_OPTS);
+peer.on('open', () => $('aviso').textContent = '');
+peer.on('disconnected', () => setTimeout(() => peer.destroyed || peer.reconnect(), 2000));
 peer.on('error', e => $('aviso').textContent = 'Error de conexión: ' + e.type + '. Recarga la página.');
 peer.on('connection', con => con.on('open', () => {
   const i = alta(limpio(con.metadata?.nombre || 'Cantante').slice(0, 14));
@@ -31,9 +34,47 @@ function alta(nombre) {
   return i;
 }
 function pintarLista() {
-  $('lista').innerHTML = jugadores.map((j, i) =>
+  $('lista').innerHTML = $('listaEspera').innerHTML = jugadores.map((j, i) =>
     `<div class="plaza j${i} ${j ? 'llena' : ''}">${j ? j.nombre : 'Cantante ' + (i + 1) + ', esperando'}</div>`).join('');
   $('microPC').disabled = !jugadores.includes(null);
+  revisarEspera();
+}
+
+/* ---------- Sala de espera y cuenta atrás ---------- */
+var pendiente, reloj;
+function preparar(cancion) {
+  pendiente = cancion;
+  $('espera').querySelector('h2').textContent = cancion.t;
+  $('espera').querySelector('header p').textContent = cancion.a;
+  $('espera').classList.remove('oculto');
+  $('cuenta').classList.add('oculto');
+  cargarYT().catch(() => {});
+  revisarEspera();
+}
+function revisarEspera() {
+  if (!pendiente) return;
+  $('empezar').disabled = jugadores.every(j => !j);
+  if (jugadores.every(Boolean)) cuentaAtras();
+}
+function cuentaAtras() {
+  if (reloj || !pendiente) return;
+  let n = 5;
+  const paso = () => {
+    if (!n) {
+      const c = pendiente;
+      salirEspera();
+      return ponerYT(c.id, c);
+    }
+    $('cuenta').innerHTML = `<b>${n--}</b><span>¡Preparados!</span>`;
+    reloj = setTimeout(paso, 1000);
+  };
+  $('cuenta').classList.remove('oculto');
+  paso();
+}
+function salirEspera() {
+  clearTimeout(reloj);
+  reloj = 0; pendiente = null;
+  $('espera').classList.add('oculto');
 }
 pintarLista();
 $('microPC').onclick = async () => {
@@ -196,5 +237,7 @@ function terminar() {
   $('volver').onclick = alMenu;
 }
 
+$('empezar').onclick = cuentaAtras;
+$('cancelar').onclick = () => { salirEspera(); $('buscar').select(); };
 $('fin').onclick = terminar;
 $('pausa').onclick = () => player.pausa();
