@@ -1,23 +1,7 @@
-/* Buscador del catálogo y pequeña base de datos del navegador (para las fotos de fondo). */
+/* Buscador del catálogo. */
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const plano = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/['’`´]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-
-let promesaBD = null;
-const bd = () => promesaBD ||= new Promise((ok, mal) => {
-  const r = indexedDB.open('karaoke-taboada', 1);
-  r.onupgradeneeded = () => r.result.createObjectStore('fotos', { autoIncrement: true });
-  r.onsuccess = () => ok(r.result);
-  r.onerror = () => mal(r.error);
-});
-async function enBD(almacen, modo, fn) {
-  const tx = (await bd()).transaction(almacen, modo);
-  return new Promise((ok, mal) => {
-    const r = fn(tx.objectStore(almacen));
-    tx.oncomplete = () => ok(r?.result);
-    tx.onabort = tx.onerror = () => mal(tx.error || new Error('no se ha podido guardar'));
-  });
-}
 
 const indice = window.CANCIONES.map(c => ({ ...c, clave: plano(c.t + ' ' + c.a) }));
 let filas = [];

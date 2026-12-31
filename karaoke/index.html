@@ -13,13 +13,11 @@
 </head>
 <body>
 <section id="menu">
-  <div id="fotos" aria-hidden="true"></div>
   <div id="sala">
     <h1><img class="logo" src="logo.svg" alt="Karaoke Taboada" width="748" height="208"></h1>
     <p id="guia">Elige una canción y escanead el código que salga.</p>
     <div id="lista"></div>
     <button id="microPC">Usar el micro del ordenador</button>
-    <button id="abrirFotos">Fotos de fondo</button>
   </div>
   <div id="buscador">
     <div id="busqueda"><input type="search" id="buscar" aria-label="Buscar canción" placeholder="Busca por título o artista" autocomplete="off" spellcheck="false" autofocus>
@@ -53,18 +51,6 @@
 <div id="final" class="oculto"></div>
 <img id="esquina" class="logo" src="logo.svg" alt="" width="748" height="208">
 
-<dialog id="dlgFotos">
-  <h2>Fotos de fondo</h2>
-  <p class="bloque">Van pasando en la portada. Se guardan solo en este navegador, no se suben a internet.</p>
-  <div id="minis"></div>
-  <p id="avisoFotos" class="aviso" role="status"></p>
-  <div class="fila bloque aparte">
-    <button id="elegirFotos" class="fuerte">Añadir fotos</button>
-    <button id="quitarFotos">Quitar todas</button>
-    <span style="flex:1"></span><button data-cerrar>Cerrar</button>
-  </div>
-</dialog>
-<input type="file" id="ficherosFoto" accept="image/*" multiple hidden>
 
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/qrcode.js"></script>
@@ -72,6 +58,5 @@
 <script src="canciones.js"></script>
 <script src="app.js"></script>
 <script src="buscador.js"></script>
-<script src="fondo.js"></script>
 </body>
 </html>

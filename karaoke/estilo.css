@@ -44,8 +44,6 @@ input::placeholder{color:var(--suave);opacity:1}
 .plaza{overflow-wrap:anywhere;border-radius:var(--radio);padding:.5rem .8rem .65rem;font-weight:600;border:.12rem dashed var(--linea);color:var(--suave)}
 .plaza.llena{background:var(--color);border-color:transparent;border-style:solid;background-clip:border-box;box-shadow:var(--canto);color:var(--tinta);font-weight:800;font-size:1.15rem;text-transform:uppercase}
 #microPC{font-size:.9rem;align-self:start}
-#abrirFotos{align-self:start;margin-top:auto;padding:.3em 0;background:none;box-shadow:none;font-size:.85rem;font-weight:600;color:var(--suave);text-decoration:underline;text-underline-offset:.2em}
-#abrirFotos:hover{color:var(--crema)}
 
 #buscador{display:flex;flex-direction:column;min-height:0;min-width:0}
 #busqueda{display:flex;gap:.7rem;padding-right:.5rem;margin-bottom:.6rem}
@@ -61,30 +59,6 @@ input::placeholder{color:var(--suave);opacity:1}
 .tocar b{font-size:1.15rem}
 .tocar small{color:var(--suave);font-size:.92rem;margin-top:.1rem}
 
-/* Fotos de fondo: siempre bajo un velo oscuro para que se lea todo */
-#fotos{position:absolute;inset:0;overflow:hidden;z-index:0}
-#menu>:not(#fotos){position:relative;z-index:1}
-#fotos figure{position:absolute;inset:0;margin:0;opacity:0;transition:opacity 1.8s ease}
-#fotos figure.ve{opacity:1}
-#fotos img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%}
-#fotos .entera img:first-child{filter:blur(1.6rem);transform:scale(1.12)}
-#fotos .entera img:last-child{object-fit:contain;object-position:50% 50%}
-#fotos:not(:empty):after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#06201fd9,#06201f99 60%)}
-#menu.confotos{--panel:#0c2f2dd9;--panel2:#154341e6;--suave:#cfe3dc;text-shadow:0 0 .4rem #06201f}
-#menu.confotos .plaza.llena,#menu.confotos button.fuerte{text-shadow:none}
-#menu.confotos .plaza:not(.llena){background:var(--panel)}
-
-/* ---------- Ventana de fotos ---------- */
-dialog{border:0;border-radius:1rem;padding:1.8rem 2rem;width:min(38rem,94vw);max-height:92vh;background:var(--panel);color:var(--crema)}
-dialog::backdrop{background:#03110fcc}
-dialog h2{font-size:1.9rem;font-weight:800}
-dialog .bloque{margin-top:1.2rem}
-dialog .fila{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
-dialog .aparte{border-top:.1rem solid var(--linea);padding-top:1.1rem}
-#minis{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;max-height:18rem;overflow:auto;margin-top:1rem}
-#minis div{position:relative;aspect-ratio:4/3}
-#minis img{width:100%;height:100%;object-fit:cover;object-position:50% 25%;border-radius:var(--radio)}
-#minis button{position:absolute;right:.3rem;bottom:.3rem;padding:.2em .6em;font-size:.82rem}
 
 /* ---------- Sala de espera ---------- */
 #espera{position:fixed;inset:0;z-index:4;background:var(--fondo);display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:1rem;padding:1rem;text-align:center;overflow:auto}
@@ -180,14 +154,12 @@ dialog .aparte{border-top:.1rem solid var(--linea);padding-top:1.1rem}
 @media (max-width:820px){
   #menu{grid-template-columns:minmax(0,1fr);height:auto;min-height:100vh;align-content:start;padding:1.2rem}
   #sala .logo{max-width:22rem}
-  #fotos{position:fixed}
   #sala{display:grid;grid-template-columns:1fr auto;align-items:center}
   #sala h1,#guia,#lista{grid-column:1/-1}
   #lista{grid-template-columns:repeat(2,minmax(0,1fr))}
   .plaza{padding-inline:.6rem;font-size:.85rem}
   .plaza.llena{font-size:1rem}
   #microPC{justify-self:start}
-  #abrirFotos{margin:0;grid-column:2}
   #busqueda{flex-wrap:wrap;padding-right:0}
   #buscar{flex-basis:100%}
   #azar{flex:1}
