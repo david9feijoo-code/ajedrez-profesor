@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Karaoke casero</title>
+<link rel="stylesheet" href="estilo.css">
+<style>
+#sala{display:flex;gap:24px;justify-content:center;align-items:center;flex-wrap:wrap}
+#qr{background:#fff;padding:8px;border-radius:8px;width:190px;height:190px}
+#marcador{display:flex;justify-content:space-around;font-size:2vw;font-weight:700;min-height:1.4em}
+#escena{position:relative;height:44vh;background:#000 center/contain no-repeat}
+#escena>*{position:absolute;inset:0;width:100%;height:100%}
+#letra{font-size:3.4vw;font-weight:700;min-height:2.6em;margin-top:6px}
+#letra .ya{color:#ff3d81}
+#sig{font-size:2vw;opacity:.5;min-height:1.3em}
+#tonos{width:96vw;height:14vh}
+#final{position:fixed;inset:0;background:#12101ff2;display:flex;flex-direction:column;justify-content:center;font-size:3vw}
+</style>
+</head>
+<body>
+<section id="menu">
+  <h1>🎤 Karaoke casero</h1>
+  <div id="sala">
+    <div id="qr"></div>
+    <div>
+      <p>Escanead el QR con cada móvil (máximo 2)</p>
+      <p id="aviso"></p>
+      <div id="lista"></div>
+      <button id="microPC">Usar el micro del ordenador</button>
+    </div>
+  </div>
+  <h3>Opción A · Vídeo de YouTube (puntuación orientativa)</h3>
+  <input type="text" id="url" placeholder="Pega el enlace de un vídeo karaoke">
+  <button id="ponerYT">Cantar</button>
+  <h3>Opción B · Canción UltraStar (puntúa la afinación nota a nota)</h3>
+  <p>Selecciona a la vez el .txt y su audio o vídeo</p>
+  <input type="file" id="archivos" multiple>
+  <p id="error"></p>
+</section>
+
+<section id="juego" class="oculto">
+  <div id="marcador"></div>
+  <div id="escena"></div>
+  <div id="letra"></div>
+  <div id="sig"></div>
+  <canvas id="tonos" width="1200" height="160"></canvas>
+  <button id="pausa">Pausa</button>
+  <button id="fin">Terminar y puntuar</button>
+  <label>Retardo del micro <input type="range" id="retardo" min="0" max="800" step="20" value="200"> <span id="ms">200 ms</span></label>
+</section>
+
+<div id="final" class="oculto"></div>
+
+<script src="lib/peerjs.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="voz.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Micro karaoke</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<h1 id="titulo">🎤 Tu micro</h1>
+<div id="alta">
+  <input type="text" id="nombre" placeholder="Tu nombre" maxlength="14"><br>
+  <button id="entrar">Activar micro</button>
+</div>
+<p id="estado"></p>
+<meter id="nivel" min="0" max="0.2" value="0" style="width:80vw;height:30px"></meter>
+<h2 id="nota">–</h2>
+<p>Canta pegado al móvil y no bloquees la pantalla.</p>
+<script src="lib/peerjs.min.js"></script>
+<script src="voz.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const sala = new URLSearchParams(location.search).get('sala');
+const NOTAS = ['Do','Do#','Re','Re#','Mi','Fa','Fa#','Sol','Sol#','La','La#','Si'];
+let con;
+$('nombre').value = localStorage.getItem('nombre') || '';
+
+$('entrar').onclick = async () => {
+  if (!sala) return $('estado').textContent = 'Entra escaneando el QR de la pantalla.';
+  $('entrar').disabled = true;
+  try {
+    await abrirMicro(r => {
+      $('nivel').value = r.v;
+      $('nota').textContent = r.m === null ? '–' : NOTAS[((Math.round(r.m) % 12) + 12) % 12];
+      if (con && con.open) con.send(r);
+    });
+  } catch (e) {
+    $('entrar').disabled = false;
+    return $('estado').textContent = 'No puedo usar el micro: da permiso en el navegador (' + e.name + ').';
+  }
+  $('alta').classList.add('oculto');
+  navigator.wakeLock?.request('screen').catch(() => {});
+  conectar();
+};
+
+function conectar() {
+  const nombre = $('nombre').value.trim() || 'Cantante';
+  localStorage.setItem('nombre', nombre);
+  $('estado').textContent = 'Conectando…';
+  const peer = new Peer(window.PEER_OPTS);
+  peer.on('open', () => {
+    con = peer.connect('karaoke-' + sala, { metadata: { nombre } });
+    con.on('data', d => {
+      if (d.lleno) return $('estado').textContent = 'Ya hay dos cantantes.';
+      $('titulo').textContent = '🎤 ' + nombre;
+      $('titulo').className = 'j' + d.jugador;
+      $('estado').textContent = 'Conectado';
+    });
+    con.on('close', () => $('estado').textContent = 'Desconectado. Recarga la página.');
+  });
+  peer.on('error', e => $('estado').textContent = 'Error de conexión: ' + e.type + '. Recarga la página.');
+}
+</script>
+</body>
+</html>
