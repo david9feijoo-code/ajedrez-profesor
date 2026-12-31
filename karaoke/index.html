@@ -3,58 +3,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Karaoke Familia Taboada</title>
+<meta name="robots" content="noindex,nofollow">
+<title>Karaoke Taboada</title>
 <link rel="stylesheet" href="estilo.css">
-<style>
-#sala{display:flex;gap:24px;justify-content:center;align-items:center;flex-wrap:wrap}
-#qr{background:#fff;padding:8px;border-radius:8px;width:190px;height:190px}
-#marcador{display:flex;justify-content:space-around;font-size:2vw;font-weight:700;min-height:1.4em}
-#escena{position:relative;height:44vh;background:#000 center/contain no-repeat}
-#escena>*{position:absolute;inset:0;width:100%;height:100%}
-#letra{font-size:3.4vw;font-weight:700;min-height:2.6em;margin-top:6px}
-#letra .ya{color:#ff3d81}
-#sig{font-size:2vw;opacity:.5;min-height:1.3em}
-#tonos{width:96vw;height:14vh}
-#final{position:fixed;inset:0;background:#12101ff2;display:flex;flex-direction:column;justify-content:center;font-size:3vw}
-</style>
 </head>
 <body>
 <section id="menu">
-  <h1>🎤 Karaoke de la Familia Taboada</h1>
+  <div id="fotos" aria-hidden="true"></div>
   <div id="sala">
+    <h1 class="marca" aria-label="Karaoke Taboada">Karaoke
+      <span class="taboada" aria-hidden="true"><i>Ta</i><i>bo</i><i>a</i><i>da</i></span></h1>
     <div id="qr"></div>
-    <div>
-      <p>Escanead el QR con cada móvil (máximo 2)</p>
-      <p id="aviso"></p>
-      <div id="lista"></div>
-      <button id="microPC">Usar el micro del ordenador</button>
-    </div>
+    <p>Escanead el código con el móvil para usarlo de micro. Caben dos.</p>
+    <p id="aviso"></p>
+    <div id="lista"></div>
+    <button id="microPC">Usar el micro del ordenador</button>
+    <button id="abrirFotos">Fotos de fondo</button>
   </div>
-  <h3>Opción A · Vídeo de YouTube (puntuación orientativa)</h3>
-  <input type="text" id="url" placeholder="Pega el enlace de un vídeo karaoke">
-  <button id="ponerYT">Cantar</button>
-  <h3>Opción B · Canción UltraStar (puntúa la afinación nota a nota)</h3>
-  <p>Selecciona a la vez el .txt y su audio o vídeo</p>
-  <input type="file" id="archivos" multiple>
-  <p id="error"></p>
+  <div id="buscador">
+    <input type="search" id="buscar" aria-label="Buscar canción" placeholder="Busca por título o artista" autocomplete="off" spellcheck="false" autofocus>
+    <div id="biblio">
+      <div><p id="resumen"></p><p id="error" role="alert"></p></div>
+      <button id="abrirBiblio">Importar UltraStar</button>
+    </div>
+    <div id="canciones"></div>
+  </div>
 </section>
 
 <section id="juego" class="oculto">
-  <div id="marcador"></div>
   <div id="escena"></div>
-  <div id="letra"></div>
-  <div id="sig"></div>
-  <canvas id="tonos" width="1200" height="160"></canvas>
-  <button id="pausa">Pausa</button>
-  <button id="fin">Terminar y puntuar</button>
-  <label>Retardo del micro <input type="range" id="retardo" min="0" max="800" step="20" value="200"> <span id="ms">200 ms</span></label>
+  <div id="rotulo"></div>
+  <div id="mensaje" class="oculto"></div>
+  <div class="cantante j0"><span class="nombre"></span><span class="puntos"></span><span class="voz"><i></i></span></div>
+  <div class="cantante j1"><span class="nombre"></span><span class="puntos"></span><span class="voz"><i></i></span></div>
+  <canvas id="tonos"></canvas>
+  <div id="textos"><div id="letra"></div><div id="sig"></div></div>
+  <div id="controles">
+    <div><button id="pausa">Pausa</button><button id="fin">Terminar y puntuar</button></div>
+    <div id="sincro"><span>Letra</span><span class="pasos" id="pasosJuego"></span><button id="aqui" title="Púlsalo justo cuando empiece a cantarse la primera frase">Empieza ahora</button></div>
+    <p id="sinNotas">Sin puntuación: a esta canción le falta su .txt de UltraStar</p>
+    <label>Retardo del micro <input type="range" id="retardo" min="0" max="800" step="20" value="200"> <span id="ms">200 ms</span></label>
+  </div>
 </section>
 
 <div id="final" class="oculto"></div>
 
+<dialog id="ficha"></dialog>
+
+<dialog id="dlgBiblio">
+  <h2>Importar canciones UltraStar</h2>
+  <p class="bloque">Con el archivo .txt de UltraStar la web conoce cada nota y puntúa si la clavas. Puedes elegir de una vez la carpeta con todas tus canciones: se quedan guardadas en este navegador.</p>
+  <div class="fila">
+    <button id="elegirCarpeta" class="fuerte">Elegir carpeta</button>
+    <button id="elegirArchivos">Elegir archivos sueltos</button>
+  </div>
+  <p class="bloque suave">Si no tienes el audio, basta con el .txt cuando la canción está en el catálogo o el .txt indica su vídeo: sonará desde YouTube. Los .txt se descargan en <a href="https://usdb.animux.de/" target="_blank" rel="noopener">usdb.animux.de</a> con una cuenta gratuita.</p>
+  <div id="informe" class="bloque" aria-live="polite"></div>
+  <div class="fila bloque aparte"><p id="espacio" class="suave" style="flex:1"></p><button data-cerrar>Cerrar</button></div>
+</dialog>
+
+<dialog id="dlgFotos">
+  <h2>Fotos de fondo</h2>
+  <p class="bloque">Van pasando en la portada. Se guardan solo en este navegador, no se suben a internet.</p>
+  <div id="minis"></div>
+  <p id="avisoFotos" class="aviso" role="status"></p>
+  <div class="fila bloque aparte">
+    <button id="elegirFotos" class="fuerte">Añadir fotos</button>
+    <button id="quitarFotos">Quitar todas</button>
+    <span style="flex:1"></span><button data-cerrar>Cerrar</button>
+  </div>
+</dialog>
+<input type="file" id="carpeta" webkitdirectory multiple hidden>
+<input type="file" id="archivos" multiple hidden>
+<input type="file" id="ficherosFoto" accept="image/*" multiple hidden>
+
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/qrcode.js"></script>
 <script src="voz.js"></script>
+<script src="canciones.js"></script>
+<script src="fotos.js"></script>
 <script src="app.js"></script>
+<script src="biblioteca.js"></script>
+<script src="fondo.js"></script>
 </body>
 </html>
