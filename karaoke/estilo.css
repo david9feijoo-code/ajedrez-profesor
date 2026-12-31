@@ -51,10 +51,10 @@ input::placeholder{color:var(--suave);opacity:1}
 #buscar:focus-visible{outline:0;border-color:var(--sol);box-shadow:0 0 0 .08rem var(--sol)}
 #azar{flex:none;font-size:1.15rem}
 #error{color:var(--sol);font-weight:600}
-#canciones{flex:1;min-height:0;overflow-y:auto;scrollbar-color:var(--linea) transparent;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem .7rem;align-content:start;margin-left:-.25rem;padding:.25rem .5rem 2.4rem .25rem;-webkit-mask:linear-gradient(#000 calc(100% - 2.4rem),#0000);mask:linear-gradient(#000 calc(100% - 2.4rem),#0000)}
+#canciones{flex:1;min-height:0;overflow-y:auto;scrollbar-color:var(--linea) transparent;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem .7rem;align-content:start;margin-left:-.25rem;padding:.25rem .5rem 2.4rem .25rem;grid-auto-rows:max-content}
 #canciones>.vacio{grid-column:1/-1;margin:1.6rem .8rem;font-size:1.15rem;color:var(--suave)}
 .vacio b{display:block;font-size:1.6rem;color:var(--crema)}
-.tocar{text-align:left;font-weight:400;padding:.45rem .8rem .55rem;background:var(--panel);min-width:0;content-visibility:auto;contain-intrinsic-size:auto 3.4rem}
+.tocar{text-align:left;font-weight:400;padding:.45rem .8rem .55rem;background:var(--panel);min-width:0}
 .tocar b,.tocar small{display:block;line-height:1.2;overflow-wrap:anywhere}
 .tocar b{font-size:1.15rem}
 .tocar small{color:var(--suave);font-size:.92rem;margin-top:.1rem}
@@ -163,7 +163,7 @@ input::placeholder{color:var(--suave);opacity:1}
   #busqueda{flex-wrap:wrap;padding-right:0}
   #buscar{flex-basis:100%}
   #azar{flex:1}
-  #canciones{grid-template-columns:minmax(0,1fr);overflow:visible;margin:0;padding-inline:0;-webkit-mask:none;mask:none}
+  #canciones{grid-template-columns:minmax(0,1fr);overflow:visible;margin:0;padding-inline:0}
   #juego{grid-template:auto auto auto/1fr 1fr;align-content:center}
   #escena{height:auto;width:100%}
   .cantante.j1{grid-column:2}
