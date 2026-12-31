@@ -113,37 +113,29 @@ function preparar(cancion) {
   cargarYT().catch(() => {});
   revisarEspera();
 }
-let cuantos = 0; // cantantes al arrancar la cuenta
 function revisarEspera() {
   if (!pendiente) return;
   const hay = jugadores.filter(Boolean).length;
   $('empezar').disabled = !hay;
-  if (reloj && hay < cuantos) pararCuenta(); // alguien se ha caído: se espera a que vuelva
   if (hay === jugadores.length) cuentaAtras();
 }
+// La canción arranca a la vez que la cuenta atrás, que se ve encima.
 function cuentaAtras() {
-  if (reloj || !pendiente) return;
-  cuantos = jugadores.filter(Boolean).length;
+  const c = pendiente;
+  if (!c) return;
+  salirEspera();
+  ponerYT(c);
   let n = 5;
   const paso = () => {
-    if (!n) {
-      const c = pendiente;
-      salirEspera();
-      return ponerYT(c);
-    }
-    $('cuenta').innerHTML = `<b>${n--}</b><span>¡Preparados!</span>`;
+    $('cuentaJuego').classList.toggle('oculto', !n || !jugando);
+    if (!n || !jugando) return;
+    $('cuentaJuego').textContent = n--;
     reloj = setTimeout(paso, 1000);
   };
-  $('espera').classList.add('contando');
+  clearTimeout(reloj);
   paso();
 }
-function pararCuenta() {
-  clearTimeout(reloj);
-  reloj = 0;
-  $('espera').classList.remove('contando');
-}
 function salirEspera() {
-  pararCuenta();
   pendiente = null;
   $('espera').classList.add('oculto');
   $('menu').inert = false;
@@ -176,6 +168,7 @@ function ajustarControles(fallo) {
   $('fin').classList.toggle('fuerte', fallo);
 }
 
+const SALTO = 2; // segundos que se cortan al principio de cada vídeo
 function ponerYT(cancion) {
   actual = cancion;
   apuntarCantada(cancion);
@@ -202,7 +195,7 @@ function ponerYT(cancion) {
   const crear = () => {
     if (parado) return;
     yt = new YT.Player(div, {
-      host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%', videoId: cancion.id, playerVars: { autoplay: 1, rel: 0, playsinline: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3 },
+      host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%', videoId: cancion.id, playerVars: { autoplay: 1, rel: 0, playsinline: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, start: SALTO },
       events: {
         onReady: () => {
           listo = true;

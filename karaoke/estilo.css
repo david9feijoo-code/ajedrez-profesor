@@ -72,6 +72,7 @@ input::placeholder{color:var(--suave);opacity:1}
 #qr svg{display:block;width:100%;height:auto}
 #listaEspera{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;width:min(36rem,100%)}
 #espera footer{display:flex;gap:.8rem;font-size:1.1rem}
+#cuentaJuego{grid-area:1/1/auto/-1;place-self:start end;z-index:3;margin:.6rem;display:grid;place-items:center;width:5.5rem;height:5.5rem;border-radius:1rem;background:var(--sol);color:var(--tinta);font-size:3.6rem;font-weight:800;pointer-events:none}
 /* La cuenta ocupa el sitio del código: título, cantantes y «Cambiar canción» no se mueven de la vista */
 #cuenta{display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.4rem;min-height:min(21rem,47vh)}
 .contando #cuenta{display:flex}
