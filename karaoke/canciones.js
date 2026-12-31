@@ -502,5 +502,6 @@ window.CANCIONES = [
 {"t": "Un mundo ideal", "a": "Disney · Aladdín", "id": "y99KPJvoqlg"},
 {"t": "Un genio genial", "a": "Disney · Aladdín", "id": "WFT8e-tQ_JU"},
 {"t": "Hay un amigo en mí", "a": "Disney · Toy Story", "id": "TQMT0E4s94U"},
-{"t": "Colores en el viento", "a": "Disney · Pocahontas", "id": "ABmuZtHXDgU"}
+{"t": "Colores en el viento", "a": "Disney · Pocahontas", "id": "ABmuZtHXDgU"},
+{"t": "Sigo aquí", "a": "Disney · El Planeta del Tesoro (Álex Ubago)", "id": "x9nz2TUhaeU"}
 ];
