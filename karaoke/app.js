@@ -63,10 +63,8 @@ function alta(id, nombre, con) {
   if (i < 0) i = jugadores.findIndex(j => !j.vivo);
   if (i < 0) return -1;
   const antes = jugadores[i], mismo = antes && (antes.id === id || antes.nombre === nombre);
-  const j = { id, nombre, con, vivo: true, v: 0, ultimo: Date.now(), total: 0, voz: 0, firme: 0, previo: null };
-  if (mismo) { j.total = antes.total; j.voz = antes.voz; j.firme = antes.firme; }
-  // Quien entra a media canción parte del mismo tiempo que el otro.
-  else if (jugando) j.total = Math.max(...jugadores.map(o => o ? o.total : 0));
+  const j = { id, nombre, con, vivo: true, v: 0, ultimo: Date.now(), puntos: 0, seguidas: 0, previo: null };
+  if (mismo) j.puntos = antes.puntos;
   jugadores[i] = j;
   if (antes) { const vieja = antes.con; antes.con = null; vieja?.close(); }
   pintarLista();
@@ -84,10 +82,9 @@ function quitarAusentes() {
 }
 // Latido: el móvil sabe que la pantalla sigue ahí, y un móvil mudo (bloqueado o sin red) deja libre su plaza.
 setInterval(() => {
-  const ahora = Date.now(), suena = jugando && player.activo();
+  const ahora = Date.now();
   for (const j of jugadores) {
     if (!j) continue;
-    if (suena && ahora - j.ultimo > 1000) { j.total += 20; j.previo = null; }
     if (!j.con) continue;
     if (ahora - j.ultimo > 6000) baja(j);
     else j.con.send({ vivo: 1 });
@@ -182,7 +179,7 @@ function ajustarControles(fallo) {
 function ponerYT(cancion) {
   actual = cancion;
   apuntarCantada(cancion);
-  for (const j of jugadores) if (j) { j.total = j.voz = j.firme = 0; j.previo = null; }
+  for (const j of jugadores) if (j) { j.puntos = j.seguidas = 0; j.previo = null; }
   $('menu').classList.add('oculto');
   $('juego').classList.remove('oculto');
   mensaje('');
@@ -223,6 +220,8 @@ function ponerYT(cancion) {
     });
   };
   player = {
+    segundo: () => listo ? yt.getCurrentTime() || 0 : 0,
+    duracion: () => listo ? yt.getDuration() || 0 : 0,
     fallido: false,
     activo: () => listo && yt.getPlayerState() === 1,
     pausa: () => listo && (yt.getPlayerState() === 1 ? yt.pauseVideo() : yt.playVideo()),
@@ -247,22 +246,22 @@ cargarYT().catch(() => {});
 
 /* ---------- Puntuación ---------- */
 // Sin partitura: cuánto cantas y si sostienes las notas. No sabe cuál es la melodía.
+const ENTRADA = 12; // segundos de cada vídeo que no puntúan
 function medir(j, d) {
   j.ultimo = Date.now();
   j.v = typeof d?.v === 'number' && d.v > 0 ? Math.min(1, d.v) : 0;
   if (!jugando || !player.activo()) return;
   const m = typeof d?.m === 'number' && d.m > 20 && d.m < 120 ? d.m : null;
-  j.total++;
-  if (m !== null) {
-    j.voz++;
-    if (j.previo !== null && Math.abs(m - j.previo) < 0.6) j.firme++;
-  }
+  const firme = m !== null && j.previo !== null && Math.abs(m - j.previo) < 0.6;
   j.previo = m;
+  j.seguidas = firme ? j.seguidas + 1 : 0;
+  // La entrada musical no cuenta; después solo suma cada nota sostenida.
+  if (player.segundo() < ENTRADA || j.seguidas < 3) return;
+  const util = Math.max(60, (player.duracion() || 210) - ENTRADA);
+  j.puntos = Math.min(10000, j.puntos + 10000 / (util * 20 * 0.45)); // 10000 = notas casi media canción
 }
 function puntos(j) {
-  if (!j.voz) return 0;
-  const parte = j.voz / j.total;
-  return Math.round(10000 * (0.5 * Math.min(1, parte / 0.55) + 0.5 * j.firme / j.voz) * Math.min(1, parte / 0.2));
+  return Math.round(j.puntos);
 }
 
 /* ---------- Pantalla ---------- */
@@ -343,7 +342,7 @@ function terminar() {
      <div class="columna" style="--h:${r.p / 10000}">${r.nombre}${
       res.length > 1 ? `<small>${empate ? 'Empate' : r.p === mejor ? 'Gana el duelo' : 'Pide la revancha'}</small>` : ''}</div></div>`).join('') + '</div>'
     : '<p class="nadie">No había nadie cantando</p>') +
-    `<footer><button id="volver" class="fuerte">Otra canción</button><span class="suave">Sobre 10000: cuenta cuánto cantas y si sostienes las notas, no la melodía</span></footer>`;
+    `<footer><button id="volver" class="fuerte">Otra canción</button><span class="suave">Sobre 10000: suma cada nota que sostienes; no comprueba la melodía</span></footer>`;
   $('final').querySelector('h2').textContent = actual.t;
   $('final').querySelector('header p').textContent = actual.a;
   $('final').classList.remove('oculto');

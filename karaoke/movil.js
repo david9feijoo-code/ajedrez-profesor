@@ -84,7 +84,7 @@ function enlazar() {
     if (intento < 3) $('estado').textContent = dentro ? 'Se ha cortado. Reconectando…' : 'Reintentando… deja abierto el karaoke en el ordenador.';
     else fallo(causa === 'peer-unavailable'
       ? 'No encuentro la pantalla. Abre el karaoke en el ordenador y escanea su QR.'
-      : 'No consigo conectar. Pon el móvil en el mismo wifi que el ordenador.');
+      : 'No consigo conectar. Comprueba que el móvil tiene internet y pulsa para reintentar.');
     // Sigue probando solo mientras la página esté a la vista.
     espera = setTimeout(() => document.hidden || peer || recuperar(), intento < 3 ? 2000 : 5000);
   };

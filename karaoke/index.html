@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; connect-src https://0.peerjs.com wss://0.peerjs.com; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin">
 <meta name="theme-color" content="#06201f">
 <meta name="robots" content="noindex,nofollow">
@@ -52,7 +52,8 @@
 <img id="esquina" class="logo" src="logo.svg" alt="" width="748" height="208">
 
 
-<script src="lib/peerjs.min.js"></script>
+<script src="lib/mqtt.min.js"></script>
+<script src="rele.js"></script>
 <script src="lib/qrcode.js"></script>
 <script src="voz.js"></script>
 <script src="canciones.js"></script>
