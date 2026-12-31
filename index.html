@@ -143,6 +143,20 @@ function pintar(){
   for(let i=0;i<m.length;i+=2)txt+=`${i/2+1}. ${es(m[i])} ${m[i+1]?es(m[i+1]):''}  `;
   $('jugadas').textContent=txt||'Sin jugadas todavía.';$('jugadas').scrollLeft=1e6;
 }
+// Desliza la pieza desde su casilla de salida (y la torre, si es enroque)
+function deslizar(m,ms){
+  const mover1=(a,b)=>{
+    const de=document.querySelector(`[data-q=${a}]`),img=document.querySelector(`[data-q=${b}] img`);
+    if(!img?.animate)return;
+    const x=de.offsetLeft-img.parentNode.offsetLeft,y=de.offsetTop-img.parentNode.offsetTop;
+    img.parentNode.style.zIndex=2;
+    img.animate([{transform:`translate(${x}px,${y}px)`},{transform:'none'}],{duration:ms,easing:'ease-in-out'}).onfinish=()=>img.parentNode.style.zIndex='';
+  };
+  mover1(m.from,m.to);
+  const f=m.to[1];
+  if(m.flags.includes('k'))mover1('h'+f,'f'+f);
+  if(m.flags.includes('q'))mover1('a'+f,'d'+f);
+}
 const decir=t=>$('estado').textContent=t;
 function final(){
   if(!g.isGameOver())return false;
@@ -161,18 +175,18 @@ async function rival(){
     decir('Pienso…');
     const r=await buscar(g.fen(),{elo:+$('elo').value,ms:900});
     if(k!==gen)return;
-    g.move(partes(r.uci));guardar();pintar();
+    const m=g.move(partes(r.uci));guardar();pintar();deslizar(m,450);
     if(!final()){decir((g.inCheck()?'Jaque. ':'')+'Te toca.');analizar()}
   }
   ocupado=false;
 }
-async function jugar(from,to){
+async function jugar(from,to,arrastrada){
   const antes=g.fen();
   const legal=g.moves({square:from,verbose:true}).find(m=>m.to===to);
   sel=null;
   if(!legal){pintar();return}
-  g.move({from,to,promotion:legal.promotion?$('corona').value:undefined});
-  const k=gen;ocupado=true;guardar();pintar();
+  const hecha=g.move({from,to,promotion:legal.promotion?$('corona').value:undefined});
+  const k=gen;ocupado=true;guardar();pintar();if(!arrastrada)deslizar(hecha,250);
   if($('profe').checked&&!g.isGameOver()){
     decir('Reviso tu jugada…');
     const a=await buscar(antes,{ms:900}),b=await buscar(g.fen(),{ms:900});
@@ -205,7 +219,7 @@ $('tablero').addEventListener('pointerdown',e=>{
 });
 function mover(e){if(arr){arr.i.style.left=e.clientX-arr.w/2+'px';arr.i.style.top=e.clientY-arr.w/2+'px'}}
 addEventListener('pointermove',mover);
-addEventListener('pointerup',e=>{if(!arr)return;const {q,i}=arr;arr=null;i.remove();const d=casilla(e.clientX,e.clientY);if(d&&d!==q)jugar(q,d)});
+addEventListener('pointerup',e=>{if(!arr)return;const {q,i}=arr;arr=null;i.remove();const d=casilla(e.clientX,e.clientY);if(d&&d!==q)jugar(q,d,true)});
 addEventListener('pointercancel',()=>{arr?.i.remove();arr=null});
 
 $('deshacer').onclick=()=>{
