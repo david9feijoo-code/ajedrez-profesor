@@ -504,5 +504,19 @@ window.CANCIONES = [
 {"t": "Hay un amigo en mí", "a": "Disney · Toy Story", "id": "TQMT0E4s94U"},
 {"t": "Colores en el viento", "a": "Disney · Pocahontas", "id": "ABmuZtHXDgU"},
 {"t": "Sigo aquí", "a": "Disney · El Planeta del Tesoro (Álex Ubago)", "id": "x9nz2TUhaeU"},
-{"t": "En marcha estoy", "a": "Disney · Hermano Oso (Phil Collins)", "id": "HQ0xDi7qZeo"}
+{"t": "En marcha estoy", "a": "Disney · Hermano Oso (Phil Collins)", "id": "HQ0xDi7qZeo"},
+{"t": "El secreto de las tortugas", "a": "Maldita Nerea", "id": "NDotOYeUWFI"},
+{"t": "Cosas que suenan a...", "a": "Maldita Nerea", "id": "WocKg2_CVN8"},
+{"t": "En el mundo genial de las cosas que dices", "a": "Maldita Nerea", "id": "_OypwHGGgyE"},
+{"t": "Perdona si te llamo amor", "a": "Maldita Nerea", "id": "xucjV2zYATU"},
+{"t": "Por el miedo a equivocarnos", "a": "Maldita Nerea", "id": "Ul8ERvwXkrA"},
+{"t": "Mira dentro", "a": "Maldita Nerea", "id": "Czb1RHFDkyk"},
+{"t": "Buena energía", "a": "Maldita Nerea", "id": "jN-jdbNZqjI"},
+{"t": "No pide tanto, idiota", "a": "Maldita Nerea", "id": "ApADaPByRbM"},
+{"t": "Un planeta llamado nosotros", "a": "Maldita Nerea", "id": "D0kYqHkGg0k"},
+{"t": "Hecho con tus sueños", "a": "Maldita Nerea", "id": "9dxwK4ks3jM"},
+{"t": "¿No podíamos ser agua?", "a": "Maldita Nerea", "id": "8yzV1xf0z-c"},
+{"t": "Bailarina", "a": "Maldita Nerea", "id": "oexDmJvhIig"},
+{"t": "Cuando todas las historias se acaban", "a": "Maldita Nerea", "id": "OZgVKesJJPk"},
+{"t": "Ninguno de dos", "a": "Maldita Nerea", "id": "_mlMTKRECaM"}
 ];
