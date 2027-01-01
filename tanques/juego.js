@@ -9,7 +9,9 @@ const TIPOS = {
   cohete:   { color: '#1f7f78', vel: 1.0, bala: 8.5, reb: 0, max: 1, cad: 2.4, error: 0.08, giro: 2.5, nombre: 'Cohete' },
   minador:  { color: '#e8c93a', vel: 2.4, bala: 4.5, reb: 1, max: 1, cad: 3,   error: 0.18, giro: 3, minas: true, nombre: 'Minador' },
   cazador:  { color: '#a8132e', vel: 1.8, bala: 5.5,  reb: 1, max: 2, cad: 1.2, error: 0.1, giro: 4, persigue: true, esquiva: true, nombre: 'Cazador' },
-  franco:   { color: '#f7f3e8', vel: 0,   bala: 8,   reb: 2, max: 2, cad: 1.9, error: 0.01, giro: 3.5, nombre: 'Francotirador' }
+  franco:   { color: '#f7f3e8', vel: 0,   bala: 8,   reb: 2, max: 2, cad: 1.9, error: 0.01, giro: 3.5, nombre: 'Francotirador' },
+  fantasma: { color: '#bfe6ff', vel: 1.5, bala: 5,   reb: 1, max: 1, cad: 2.2, error: 0.12, giro: 3, minas: true, invisible: true, nombre: 'Fantasma' },
+  sombra:   { color: '#2a2633', vel: 2.3, bala: 8.5, reb: 0, max: 2, cad: 1.4, error: 0.08, giro: 4, persigue: true, esquiva: true, nombre: 'Sombra' }
 };
 
 /* ---------- Móviles ---------- */
@@ -152,6 +154,7 @@ function disparar(t) {
   balas.push({ x: t.x, y: t.y, vx: Math.cos(t.torre) * t.bala, vy: Math.sin(t.torre) * t.bala, reb: t.reb, de: t, fuera: false, vida: 7 });
   t.fogonazo = performance.now() + 90;
   fx(t.bala > 7 ? 'cohete' : 'tiro');
+  if (t.invisible) t.visto = performance.now() + 500;
   return true;
 }
 function minar(t) {
@@ -497,6 +500,9 @@ function bloque(x, y, rompible, n) {
   }
 }
 function tanque(t, X, Y, ahora) {
+  // El fantasma se esfuma al empezar: solo lo delatan sus huellas y sus disparos.
+  if (t.invisible) t.visto ??= ahora + 3500;
+  const alfa = !t.invisible || fase !== 'juego' || t.visto > ahora ? 1 : 0;
   // El casco gira suave, por el lado corto; las orugas avanzan con lo recorrido.
   t.casco ??= t.ang;
   t.casco += Math.atan(Math.tan(t.ang - t.casco)) * 0.25;
@@ -510,6 +516,7 @@ function tanque(t, X, Y, ahora) {
     for (const y of [-0.3, 0.22]) caja(-c * 0.05, c * y, c * 0.1, c * 0.09, 1, '#4a2c1426', en);
     en.restore();
   }
+  if (!alfa) return;
   g.save(); g.translate(X(t.x), Y(t.y));
   disco(c * 0.1, c * 0.14, c * 0.46, '#2a123055');
   g.save(); g.rotate(t.casco);
@@ -638,6 +645,14 @@ function bucle(t) {
   dibujar();
   requestAnimationFrame(bucle);
 }
+// El proyector no se apaga a media partida; F pone pantalla completa.
+const despierto = () => navigator.wakeLock?.request('screen').catch(() => {});
+document.addEventListener('visibilitychange', () => document.hidden ? pausar('mano') : despierto());
+addEventListener('keydown', e => {
+  if (e.key.toLowerCase() !== 'f' || e.repeat) return;
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {});
+});
+despierto();
 medidas(); cargar(); pintarLista();
-cartel('Tanques Taboada', 'Escanead el QR: el móvil es el mando. Hasta 4 jugadores.', { qr: true });
+cartel('Tanques Taboada', 'Escanead el QR: el móvil es el mando. Hasta 4 jugadores. En el ordenador: F pantalla completa, M música, Esc pausa.', { qr: true });
 requestAnimationFrame(bucle);

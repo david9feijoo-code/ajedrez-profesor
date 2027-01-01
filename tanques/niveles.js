@@ -66,6 +66,10 @@ const NIVELES = [
       e.push([tipo, x + 0.5, y + 0.5]);
       puntos -= COSTE[tipo];
     }
+    // Cada cierto número de niveles, uno de los enemigos es de un tipo especial.
+    const cambia = (antes, por) => { const o = e.find(k => antes.includes(k[0])); if (o) o[0] = por; };
+    if (n >= 25 && n % 5 === 0) cambia(['torreta', 'patrulla', 'minador', 'cohete'], 'fantasma');
+    if (n >= 50 && n % 10 === 5) cambia(['patrulla', 'cohete', 'torreta', 'cazador'], 'sombra');
     NIVELES.push({ m, e });
   }
 })();
