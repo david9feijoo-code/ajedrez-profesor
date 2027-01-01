@@ -190,7 +190,7 @@ function crearYT(id) {
 function ponerYT(cancion) {
   actual = cancion;
   apuntarCantada(cancion);
-  for (const j of jugadores) if (j) { j.puntos = j.seguidas = 0; j.previo = null; j.ruido = []; j.puerta = PUERTA; }
+  for (const j of jugadores) if (j) { j.puntos = j.seguidas = 0; j.previo = j.nota = null; j.ruido = []; j.puerta = PUERTA; }
   $('menu').classList.add('oculto');
   $('juego').classList.remove('oculto');
   mensaje('');
@@ -277,8 +277,13 @@ function medir(j, d) {
   const firme = m !== null && j.previo !== null && Math.abs(m - j.previo) < 0.6;
   j.previo = m;
   j.seguidas = firme ? j.seguidas + 1 : 0;
+  // Un grito o una nota plana no es cantar: pasados 2,5 s sin cambiar de nota deja de sumar.
+  if (m !== null) {
+    if (!(Math.abs(m - j.nota) < 1.5)) { j.nota = m; j.quieto = 0; }
+    else j.quieto++;
+  }
   // La entrada musical no cuenta; después solo suma cada nota sostenida.
-  if (player.segundo() < ENTRADA || j.seguidas < 3) return;
+  if (player.segundo() < ENTRADA || j.seguidas < 3 || j.quieto > 50) return;
   const util = Math.max(60, (player.duracion() || 210) - ENTRADA);
   j.puntos = Math.min(10000, j.puntos + 10000 / (util * 20 * 0.45)); // 10000 = notas casi media canción
 }
