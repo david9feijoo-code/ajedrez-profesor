@@ -125,7 +125,7 @@ function sonido(f, dur, tipo = 'square', vol = 0.08) {
 }
 
 /* ---------- Mundo ---------- */
-let mapa, tanques = [], balas = [], minas = [], chispas = [], nivel = 0, vidas = 3, fase = 'sala', reloj = 0, vivosNivel = null, pausa = false, ronda = 0;
+let mapa, tanques = [], balas = [], minas = [], chispas = [], nivel = 0, vidas = 3, fase = 'sala', reloj = 0, vivosNivel = null, pausa = false, ronda = 0, temblor = 0;
 const solido = (x, y) => x < 0 || y < 0 || x >= AN || y >= AL || mapa[y | 0][x | 0] > 0;
 function choca(x, y, r) {
   if (x < r || y < r || x > AN - r || y > AL - r) return true;
@@ -156,6 +156,7 @@ function disparar(t) {
   if (t.espera > 0 || balas.filter(b => b.de === t).length >= t.max) return false;
   t.espera = t.cad;
   balas.push({ x: t.x, y: t.y, vx: Math.cos(t.torre) * t.bala, vy: Math.sin(t.torre) * t.bala, reb: t.reb, de: t, fuera: false, vida: 7 });
+  t.fogonazo = performance.now() + 90;
   sonido(t.bala > 7 ? 520 : 300, 0.12);
   return true;
 }
@@ -165,7 +166,15 @@ function minar(t) {
   sonido(180, 0.08, 'triangle');
 }
 function particulas(x, y, color, n) {
-  for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = 1 + Math.random() * 5; chispas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.3 + Math.random() * 0.5, color }); }
+  const azar = (a, b) => a + Math.random() * (b - a);
+  const suelta = (tipo, vel, t, r, col = color) => { const a = azar(0, 7); chispas.push({ tipo, x, y, vx: Math.cos(a) * vel, vy: Math.sin(a) * vel, t, dura: t, r, color: col }); };
+  for (let i = 0; i < n; i++) suelta('chispa', azar(1, 6), azar(0.25, 0.75), azar(0.04, 0.11));
+  if (n < 30) return;
+  // Explosión grande: fogonazo, onda, bolas de fuego, humo, marca en el suelo y sacudida.
+  suelta('luz', 0, 0.25, 2.4); suelta('onda', 0, 0.35, n > 30 ? EXPLOSION : 1.1); suelta('marca', 0, 1, n > 30 ? 1 : 0.65);
+  for (let i = 0; i < 14; i++) suelta('fuego', azar(0.3, 2.6), azar(0.2, 0.5), azar(0.2, 0.45));
+  for (let i = 0; i < 10; i++) suelta('humo', azar(0.2, 1.1), azar(0.6, 1.3), azar(0.2, 0.4));
+  temblor = Math.max(temblor, n > 30 ? 0.22 : 0.12);
 }
 function destruir(t) {
   if (!t.vivo || t.escudo > 0) return;
@@ -420,64 +429,180 @@ function medidas() {
   const dpr = Math.min(2, devicePixelRatio), w = lienzo.clientWidth, h = lienzo.clientHeight;
   lienzo.width = w * dpr; lienzo.height = h * dpr;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c = Math.min((w - 16) / AN, (h - 16) / (AL + 1.2));
+  c = Math.min((w - 24) / (AN + 0.6), (h - 16) / (AL + 1.8));
   ox = (w - c * AN) / 2; oy = (h - c * (AL + 1)) / 2 + c;
 }
 addEventListener('resize', medidas);
-function caja(x, y, w, h, r, color) { g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
+function caja(x, y, w, h, r, color, en = g) { en.fillStyle = color; en.beginPath(); en.roundRect(x, y, w, h, r); en.fill(); }
+const disco = (x, y, r, color, en = g) => { en.fillStyle = color; en.beginPath(); en.arc(x, y, Math.max(0, r), 0, 7); en.fill(); };
+// Aclara (k > 0) u oscurece (k < 0) un color #rrggbb.
+const tono = (hex, k) => '#' + [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)).toString(16).padStart(2, '0'); }).join('');
+// Azar repetible, para que las vetas y las piedras no bailen al redibujar.
+const dado = n => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
+
+// El suelo (una mesa de madera) y las marcas que deja la batalla se pintan aparte y se reutilizan.
+const suelo = document.createElement('canvas'), marcas = document.createElement('canvas');
+let pintado = null, escala = 0;
+function capa(lz) {
+  const dpr = Math.min(2, devicePixelRatio);
+  lz.width = AN * c * dpr; lz.height = AL * c * dpr;
+  const en = lz.getContext('2d');
+  en.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return en;
+}
+function prepararSuelo() {
+  const en = capa(suelo);
+  const alto = c * 0.5;
+  for (let f = 0, n = 0; f * alto < AL * c; f++) {
+    for (let x = -c * dado(f) * 4; x < AN * c; n++) {
+      const largo = c * (3 + 3 * dado(n + f * 31));
+      caja(x, f * alto, largo, alto, 2, tono('#d2ae78', (dado(n * 7 + f) - 0.5) * 0.18), en);
+      en.strokeStyle = '#7a532a38'; en.lineWidth = 1;
+      for (let v = 0; v < 3; v++) { const y = f * alto + alto * (0.2 + 0.3 * v); en.beginPath(); en.moveTo(x + 3, y); en.bezierCurveTo(x + largo * 0.3, y + 3 * (dado(n + v) - 0.5), x + largo * 0.7, y + 5 * (dado(n - v) - 0.5), x + largo - 3, y); en.stroke(); }
+      en.fillStyle = '#6b45224d'; en.fillRect(x + largo - 1.5, f * alto, 1.5, alto);
+      x += largo;
+    }
+    en.fillStyle = '#6b452240'; en.fillRect(0, f * alto, AN * c, 1);
+  }
+  const luz = en.createRadialGradient(AN * c / 2, AL * c * 0.4, c * 2, AN * c / 2, AL * c / 2, AN * c * 0.65);
+  luz.addColorStop(0, '#fff3cf30'); luz.addColorStop(1, '#2a123066');
+  en.fillStyle = luz; en.fillRect(0, 0, AN * c, AL * c);
+  capa(marcas);
+}
+function bloque(x, y, rompible, n) {
+  const alza = c * 0.28;
+  caja(x + c * 0.16, y + c * 0.12, c, c, 5, '#2a12304d');
+  if (rompible) {
+    caja(x + 1, y - alza, c - 2, c + alza - 1, 4, '#8a5426');
+    caja(x + 1, y - alza, c - 2, c - 2, 4, '#e0a862');
+    g.strokeStyle = '#9b6330'; g.lineWidth = c * 0.09;
+    g.strokeRect(x + c * 0.12, y - alza + c * 0.11, c * 0.76, c * 0.76);
+    g.beginPath(); g.moveTo(x + c * 0.14, y - alza + c * 0.13); g.lineTo(x + c * 0.86, y - alza + c * 0.85); g.stroke();
+    for (const [i, j] of [[0.12, 0.11], [0.88, 0.11], [0.12, 0.87], [0.88, 0.87]]) disco(x + c * i, y - alza + c * j, c * 0.045, '#4a3a33');
+  } else {
+    caja(x, y - alza, c, c + alza, 4, '#43356b');
+    caja(x + 1, y - alza, c - 2, c - 2, 4, '#a995d6');
+    caja(x + c * 0.1, y - alza + c * 0.1, c * 0.82, c * 0.8, 4, tono('#7d67b0', (dado(n) - 0.5) * 0.2));
+    for (let i = 0; i < 4; i++) disco(x + c * (0.2 + 0.6 * dado(n + i)), y - alza + c * (0.2 + 0.55 * dado(n - i * 3)), c * 0.035, '#ffffff33');
+  }
+}
+function tanque(t, X, Y, ahora) {
+  // El casco gira suave, por el lado corto; las orugas avanzan con lo recorrido.
+  t.casco ??= t.ang;
+  t.casco += Math.atan(Math.tan(t.ang - t.casco)) * 0.25;
+  const paso = Math.hypot(t.x - (t.px ?? t.x), t.y - (t.py ?? t.y));
+  t.px = t.x; t.py = t.y;
+  t.rodado = ((t.rodado || 0) + paso * c) % (c * 0.16);
+  if (paso > 0.002 && (t.huella = (t.huella || 0) + paso) > 0.18) {
+    t.huella = 0;
+    const en = marcas.getContext('2d');
+    en.save(); en.translate(t.x * c, t.y * c); en.rotate(t.casco);
+    for (const y of [-0.3, 0.22]) caja(-c * 0.05, c * y, c * 0.1, c * 0.09, 1, '#4a2c1426', en);
+    en.restore();
+  }
+  g.save(); g.translate(X(t.x), Y(t.y));
+  disco(c * 0.1, c * 0.14, c * 0.46, '#2a123055');
+  g.save(); g.rotate(t.casco);
+  for (const y of [-0.46, 0.22]) {
+    caja(-c * 0.48, c * y, c * 0.96, c * 0.24, c * 0.09, '#2b2540');
+    g.fillStyle = '#6d6489';
+    for (let x = -c * 0.42 + t.rodado; x < c * 0.4; x += c * 0.16) g.fillRect(x, c * y + 2, c * 0.06, c * 0.24 - 4);
+  }
+  const casco = g.createLinearGradient(0, -c * 0.3, 0, c * 0.3);
+  casco.addColorStop(0, tono(t.color, 0.35)); casco.addColorStop(0.5, t.color); casco.addColorStop(1, tono(t.color, -0.35));
+  caja(-c * 0.4, -c * 0.3, c * 0.8, c * 0.6, c * 0.14, casco);
+  caja(-c * 0.34, -c * 0.16, c * 0.1, c * 0.32, 2, tono(t.color, -0.45));
+  caja(c * 0.26, -c * 0.2, c * 0.08, c * 0.4, 2, tono(t.color, 0.45));
+  g.restore();
+  g.rotate(t.torre);
+  if (!t.tipo) { g.setLineDash([2, c * 0.28]); g.strokeStyle = t.color; g.lineWidth = 4; g.beginPath(); g.moveTo(c * 0.85, 0); g.lineTo(c * 3, 0); g.stroke(); g.setLineDash([]); }
+  const retro = (t.fogonazo || 0) > ahora ? c * 0.08 : 0;
+  caja(-retro, -c * 0.085, c * 0.68, c * 0.17, 3, '#2b2540');
+  caja(c * 0.56 - retro, -c * 0.12, c * 0.14, c * 0.24, 3, tono(t.color, -0.25));
+  if (retro) { disco(c * 0.82, 0, c * 0.22, '#ffb02ecc'); disco(c * 0.78, 0, c * 0.12, '#fff6c9'); }
+  // Torre redonda los jugadores, angulosa los enemigos.
+  const torre = g.createRadialGradient(-c * 0.08, -c * 0.1, c * 0.02, 0, 0, c * 0.3);
+  torre.addColorStop(0, tono(t.color, 0.55)); torre.addColorStop(1, tono(t.color, -0.2));
+  g.fillStyle = torre; g.beginPath();
+  if (t.tipo) g.roundRect(-c * 0.22, -c * 0.22, c * 0.44, c * 0.44, c * 0.07); else g.arc(0, 0, c * 0.25, 0, 7);
+  g.fill();
+  g.strokeStyle = '#17142a'; g.lineWidth = 2; g.stroke();
+  disco(-c * 0.05, 0, c * 0.08, tono(t.color, -0.4));
+  g.restore();
+  if (t.escudo > 0) {
+    g.strokeStyle = '#ffffffcc'; g.lineWidth = 2; g.setLineDash([c * 0.2, c * 0.12]); g.lineDashOffset = ahora / 30;
+    g.beginPath(); g.arc(X(t.x), Y(t.y), c * 0.62, 0, 7); g.stroke(); g.setLineDash([]);
+  }
+}
+function efecto(p, X, Y) {
+  const k = Math.max(0, p.t / p.dura), x = X(p.x), y = Y(p.y);
+  g.globalAlpha = Math.min(1, k * 1.4);
+  if (p.tipo === 'chispa') { g.strokeStyle = p.color; g.lineWidth = p.r * c; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x - p.vx * c * 0.04, y - p.vy * c * 0.04); g.stroke(); }
+  else if (p.tipo === 'fuego') { disco(x, y, p.r * c * (1.4 - k * 0.6), k > 0.6 ? '#ffe27a' : k > 0.3 ? '#ff8a2a' : '#c0392b'); }
+  else if (p.tipo === 'humo') { g.globalAlpha = k * 0.45; disco(x, y - (1 - k) * c * 0.5, p.r * c * (1.8 - k), '#453d52'); }
+  else if (p.tipo === 'onda') { g.globalAlpha = k * 0.8; g.strokeStyle = '#fff4df'; g.lineWidth = c * 0.18 * k; g.beginPath(); g.arc(x, y, p.r * c * (1 - k * k), 0, 7); g.stroke(); }
+  else if (p.tipo === 'luz') {
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = k;
+    const l = g.createRadialGradient(x, y, 0, x, y, p.r * c);
+    l.addColorStop(0, '#ffdf8acc'); l.addColorStop(1, '#ff7a2000');
+    g.fillStyle = l; g.fillRect(x - p.r * c, y - p.r * c, p.r * c * 2, p.r * c * 2);
+    g.globalCompositeOperation = 'source-over';
+  }
+  g.globalAlpha = 1;
+}
 function dibujar() {
-  g.clearRect(0, 0, lienzo.clientWidth, lienzo.clientHeight);
-  caja(ox - 6, oy - 6, c * AN + 12, c * AL + 12, 10, '#55407a');
-  caja(ox, oy, c * AN, c * AL, 4, '#d9c7a3');
-  g.fillStyle = '#cfbb94';
-  for (let y = 0; y < AL; y++) for (let x = y % 2; x < AN; x += 2) g.fillRect(ox + x * c, oy + y * c, c, c);
+  const ahora = performance.now(), W = lienzo.clientWidth, H = lienzo.clientHeight;
+  if (pintado !== mapa || escala !== c) { pintado = mapa; escala = c; prepararSuelo(); }
+  const fondo = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W * 0.7);
+  fondo.addColorStop(0, '#332b55'); fondo.addColorStop(1, '#14111f');
+  g.fillStyle = fondo; g.fillRect(0, 0, W, H);
+  temblor = Math.max(0, temblor - 0.012);
+  g.save(); g.translate((Math.random() - 0.5) * temblor * c, (Math.random() - 0.5) * temblor * c);
+  caja(ox - c * 0.3, oy - c * 0.22, c * AN + c * 0.6, c * AL + c * 0.62, c * 0.3, '#00000070');
+  caja(ox - c * 0.25, oy - c * 0.25, c * AN + c * 0.5, c * AL + c * 0.5, c * 0.25, '#6a4424');
+  caja(ox - c * 0.12, oy - c * 0.12, c * AN + c * 0.24, c * AL + c * 0.24, c * 0.12, '#93602f');
+  g.drawImage(suelo, ox, oy, AN * c, AL * c);
   const X = x => ox + x * c, Y = y => oy + y * c;
+  const en = marcas.getContext('2d');
+  chispas = chispas.filter(p => {
+    if (p.tipo !== 'marca') return true;
+    const m = en.createRadialGradient(p.x * c, p.y * c, 0, p.x * c, p.y * c, p.r * c);
+    m.addColorStop(0, '#1b0f08bb'); m.addColorStop(0.6, '#2a180c66'); m.addColorStop(1, '#2a180c00');
+    disco(p.x * c, p.y * c, p.r * c, m, en);
+    return false;
+  });
+  g.drawImage(marcas, ox, oy, AN * c, AL * c);
   for (const m of minas) {
-    g.fillStyle = m.t < 2 && (m.t * 8 | 0) % 2 ? '#ff3b3b' : '#f5b700';
-    g.beginPath(); g.arc(X(m.x), Y(m.y), c * 0.24, 0, 7); g.fill();
-    g.strokeStyle = '#17142a'; g.lineWidth = 3; g.stroke();
+    const urge = m.t < 2 && (m.t * 8 | 0) % 2;
+    disco(X(m.x) + c * 0.05, Y(m.y) + c * 0.07, c * 0.29, '#2a123055');
+    g.strokeStyle = '#3a3450'; g.lineWidth = c * 0.08;
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.beginPath(); g.moveTo(X(m.x), Y(m.y)); g.lineTo(X(m.x) + Math.cos(a) * c * 0.33, Y(m.y) + Math.sin(a) * c * 0.33); g.stroke(); }
+    disco(X(m.x), Y(m.y), c * 0.23, urge ? '#ff3b3b' : '#f5b700');
+    disco(X(m.x) - c * 0.06, Y(m.y) - c * 0.07, c * 0.07, '#fff8');
+    disco(X(m.x), Y(m.y), c * 0.07, urge ? '#fff' : '#c62828');
   }
-  for (const t of tanques) {
-    if (!t.vivo) continue;
-    g.save(); g.translate(X(t.x), Y(t.y));
-    g.fillStyle = '#0003'; g.beginPath(); g.ellipse(c * 0.08, c * 0.12, c * 0.45, c * 0.4, 0, 0, 7); g.fill();
-    // El casco gira suave, por el lado corto (delante y detrás son iguales).
-    t.casco ??= t.ang;
-    t.casco += Math.atan(Math.tan(t.ang - t.casco)) * 0.25;
-    g.save(); g.rotate(t.casco);
-    caja(-c * 0.44, -c * 0.42, c * 0.88, c * 0.22, 3, '#3a3450');
-    caja(-c * 0.44, c * 0.2, c * 0.88, c * 0.22, 3, '#3a3450');
-    caja(-c * 0.38, -c * 0.28, c * 0.76, c * 0.56, 5, t.color);
-    g.restore();
-    g.rotate(t.torre);
-    if (!t.tipo) { g.setLineDash([2, c * 0.28]); g.strokeStyle = t.color; g.lineWidth = 4; g.beginPath(); g.moveTo(c * 0.8, 0); g.lineTo(c * 3, 0); g.stroke(); g.setLineDash([]); }
-    caja(0, -c * 0.09, c * 0.62, c * 0.18, 3, '#3a3450');
-    // Torre redonda los jugadores, cuadrada los enemigos.
-    g.fillStyle = t.color; g.beginPath();
-    if (t.tipo) g.rect(-c * 0.2, -c * 0.2, c * 0.4, c * 0.4); else g.arc(0, 0, c * 0.23, 0, 7);
-    g.fill();
-    g.strokeStyle = '#17142a'; g.lineWidth = 2.5; g.stroke();
-    g.restore();
-    if (t.escudo > 0) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(X(t.x), Y(t.y), c * 0.55, 0, 7); g.stroke(); }
-  }
-  for (let y = 0; y < AL; y++) for (let x = 0; x < AN; x++) {
-    const v = mapa[y][x];
-    if (!v) continue;
-    caja(X(x), Y(y) - c * 0.22, c, c * 1.22, 4, v === 1 ? '#4c3a70' : '#a86a35');
-    caja(X(x) + 2, Y(y) - c * 0.22 + 2, c - 4, c - 4, 4, v === 1 ? '#7a62a8' : '#d99a5b');
-  }
+  for (const t of tanques) if (t.vivo) tanque(t, X, Y, ahora);
+  for (let y = 0; y < AL; y++) for (let x = 0; x < AN; x++) if (mapa[y][x]) bloque(X(x), Y(y), mapa[y][x] === 2, y * AN + x);
   for (const b of balas) {
-    g.fillStyle = '#17142a'; g.beginPath(); g.arc(X(b.x), Y(b.y), c * 0.12, 0, 7); g.fill();
-    g.strokeStyle = b.de.color; g.lineWidth = c * 0.08; g.beginPath(); g.moveTo(X(b.x), Y(b.y)); g.lineTo(X(b.x - b.vx * 0.06), Y(b.y - b.vy * 0.06)); g.stroke();
+    const x = X(b.x), y = Y(b.y), fx = X(b.x - b.vx * 0.1), fy = Y(b.y - b.vy * 0.1);
+    const estela = g.createLinearGradient(x, y, fx, fy);
+    estela.addColorStop(0, b.de.color); estela.addColorStop(1, b.de.color + '00');
+    g.strokeStyle = estela; g.lineWidth = c * 0.16; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(fx, fy); g.stroke();
+    disco(x, y, c * 0.13, '#17142a'); disco(x - c * 0.035, y - c * 0.035, c * 0.05, '#fff');
   }
+  for (const p of chispas) efecto(p, X, Y);
   for (const t of tanques) {
-    if (!t.vivo) continue;
-    if (!t.tipo && jugadores[t.jugador]) { g.fillStyle = '#17142a'; g.font = `800 ${c * 0.32}px Bricolage,system-ui`; g.textAlign = 'center'; g.fillText(jugadores[t.jugador].nombre, X(t.x), Y(t.y) - c * 0.55); }
+    if (!t.vivo || t.tipo || !jugadores[t.jugador]) continue;
+    const nombre = jugadores[t.jugador].nombre;
+    g.font = `800 ${c * 0.32}px Bricolage,system-ui`; g.textAlign = 'center';
+    const an = g.measureText(nombre).width + c * 0.3;
+    caja(X(t.x) - an / 2, Y(t.y) - c * 1.02, an, c * 0.42, c * 0.12, '#17142acc');
+    g.fillStyle = t.color; g.fillText(nombre, X(t.x), Y(t.y) - c * 0.71);
   }
-  for (const p of chispas) { g.fillStyle = p.color; g.fillRect(X(p.x) - 3, Y(p.y) - 3, 6, 6); }
+  g.restore();
   g.fillStyle = '#fff4df'; g.font = `800 ${c * 0.55}px Bricolage,system-ui`;
-  g.textAlign = 'left'; g.fillText(`Nivel ${nivel + 1} / ${NIVELES.length}`, ox, oy - c * 0.4);
-  g.textAlign = 'right'; g.fillText(`Vidas ${vidas}   ·   Enemigos ${tanques.filter(t => t.tipo && t.vivo).length}`, ox + c * AN, oy - c * 0.4);
+  g.textAlign = 'left'; g.fillText(`Nivel ${nivel + 1} / ${NIVELES.length}`, ox, oy - c * 0.45);
+  g.textAlign = 'right'; g.fillText(`Vidas ${vidas}   ·   Enemigos ${tanques.filter(t => t.tipo && t.vivo).length}`, ox + c * AN, oy - c * 0.45);
 }
 let antes = 0;
 function bucle(t) {
