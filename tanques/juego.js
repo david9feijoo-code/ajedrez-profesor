@@ -42,7 +42,7 @@ peer.on('connection', con => {
     if (i < 0) { con.send({ lleno: true }); return setTimeout(() => con.close(), 1500); }
     const antes = jugadores[i], fuera = ausentes.get(d.id);
     // Los contadores se toman de partida: lo pulsado antes de reconectar no vuelve a disparar.
-    const este = j = jugadores[i] = { i, id: d.id, nombre: limpio(d.nombre) || 'Jugador', con, ultimo: Date.now(), q: -1, mx: 0, my: 0, ax: antes?.ax ?? 1, ay: antes?.ay ?? 0, tiros: 0, pend: 0, f: d.f | 0, n: d.n | 0, s: d.s | 0, c: d.c | 0 };
+    const este = j = jugadores[i] = { i, id: d.id, nombre: limpio(d.nombre) || 'Jugador', con, ultimo: Date.now(), q: -1, mx: 0, my: 0, ax: antes?.ax ?? 1, ay: antes?.ay ?? 0, tiros: 0, pend: 0, f: d.f | 0, n: d.n | 0, s: d.s | 0, c: d.c | 0, p: d.p | 0 };
     j.directo = new Directo(x => con.send({ rtc: x }), x => jugadores[i] === este && mando(este, x));
     if (antes) { const vieja = antes.con; antes.con = null; antes.directo.cerrar(); vieja?.close(); }
     ausentes.delete(d.id);
@@ -76,6 +76,8 @@ function mando(j, d) {
   }
   if (pulsa('s')) elegir(0);
   if (pulsa('c')) elegir(1);
+  // Botón de pausa del móvil.
+  if (pulsa('p')) { if (pausa) pausar(false); else pausar('mano'); }
 }
 // Dos toques muy seguidos no pierden el segundo tiro: espera a que el cañón esté listo.
 function tirar(j, t) {
@@ -83,7 +85,10 @@ function tirar(j, t) {
   t.torre = Math.atan2(j.ay, j.ax);
   if (disparar(t)) j.tiros--;
 }
-const noticia = j => ({ jugador: j.i, opciones: opciones().map(o => o.texto), muerto: tanques.some(t => t.jugador === j.i && !t.vivo) });
+const noticia = j => {
+  const t = tanques.find(x => x.jugador === j.i);
+  return { jugador: j.i, opciones: opciones().map(o => o.texto), muerto: !!t && !t.vivo, balas: t ? 5 - balas.filter(b => b.de === t).length : 5, minas: t ? 2 - minas.filter(m => m.de === t).length : 2, bajas: j.bajas };
+};
 const avisar = j => j.con?.send(noticia(j));
 const avisarTodos = () => jugadores.forEach(j => j && avisar(j));
 function salir(j) {

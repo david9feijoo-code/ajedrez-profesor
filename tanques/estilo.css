@@ -52,3 +52,11 @@ body:not(.j0,.j1,.j2,.j3) #barra{color:var(--crema)}
   #botones{grid-area:2/1/3/3;flex-direction:row;align-items:flex-end;justify-content:center}
   #botones button{flex:1;max-width:18rem;min-height:5rem}
 }
+
+/* Cabecera del mando: balas que quedan, nombre, tanques destruidos y pausa */
+#barra{display:flex;align-items:center;gap:.7rem;padding-inline:.8rem!important}
+#quien{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#balas{letter-spacing:.1em;font-size:1.2rem;white-space:nowrap}
+#bajas{white-space:nowrap}
+#pausa{flex:none;padding:.1em .7em .2em;font-size:.9rem;background:#0003;color:inherit;touch-action:none}
+#mina.vacia{opacity:.45}

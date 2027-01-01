@@ -5,7 +5,7 @@ if (!yo) sessionStorage.setItem('yo', yo = [...crypto.getRandomValues(new Uint32
 let peer = null, con = null, nombre = '', activo = false, ultimo = 0, jugador = null, muerto = false, reintento = 0, presentar = 0;
 // Los disparos, minas y botones van como contadores: si se pierde un mensaje, llegan en el siguiente.
 // q numera los mensajes para que la pantalla descarte los atrasados.
-const m = { q: 0, mx: 0, my: 0, ax: 0, ay: 0, f: 0, n: 0, s: 0, c: 0 };
+const m = { q: 0, mx: 0, my: 0, ax: 0, ay: 0, f: 0, n: 0, s: 0, c: 0, p: 0 };
 $('nombre').value = localStorage.getItem('nombre-tanques') || '';
 
 /* ---------- Envío ---------- */
@@ -14,7 +14,7 @@ let enviado = '', porDirecto = 0, porRele = 0, repes = 0;
 // Por el canal directo, hasta 60 veces por segundo. Por internet, 25, y si va el directo solo lo importante y un latido.
 function enviar(ya = false) {
   if (!activo) return;
-  const t = performance.now(), d = [m.mx, m.my, m.ax, m.ay, m.f, m.n, m.s, m.c].join(), cambia = d !== enviado, vivo = directo.vivo();
+  const t = performance.now(), d = [m.mx, m.my, m.ax, m.ay, m.f, m.n, m.s, m.c, m.p].join(), cambia = d !== enviado, vivo = directo.vivo();
   const a = ya || t - porDirecto >= (cambia ? 15 : 60);
   const b = ya || t - porRele >= (vivo ? 1000 : cambia ? 40 : repes < 3 ? 100 : 350);
   if (!a && !b) return;
@@ -79,15 +79,16 @@ function destello(el) { el.classList.remove('pum'); void el.offsetWidth; el.clas
 $('mina').onpointerdown = () => { m.n++; destello($('mina')); enviar(true); };
 $('op0').onpointerdown = () => { m.s++; enviar(true); };
 $('op1').onpointerdown = () => { m.c++; enviar(true); };
+$('pausa').onpointerdown = e => { e.preventDefault(); m.p++; enviar(true); };
 // Safari: ni zoom, ni desplazamiento, ni «atrás» desde el borde mientras se juega.
 for (const e of ['touchstart', 'touchmove', 'touchend']) $('pad').addEventListener(e, v => v.preventDefault(), { passive: false });
 for (const e of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(e, v => v.preventDefault());
 
 /* ---------- Conexión ---------- */
-function estado(t) { $('barra').textContent = t; $('estado').textContent = t; }
+function estado(t) { $('quien').textContent = t; $('estado').textContent = t; }
 function pintarBarra() {
   if (jugador === null) return;
-  $('barra').textContent = nombre + (muerto ? ' · ¡Tocado! Vuelves en el siguiente intento' : directo.vivo() ? ' · directo' : ' · por internet');
+  $('quien').textContent = nombre + (muerto ? ' · ¡Tocado! Vuelves en el siguiente intento' : directo.vivo() ? ' · directo' : ' · por internet');
 }
 setInterval(pintarBarra, 500);
 function atender(d) {
@@ -98,7 +99,14 @@ function atender(d) {
   if (![0, 1, 2, 3].includes(d.jugador) || !Array.isArray(d.opciones)) return;
   clearInterval(presentar);
   if (jugador !== d.jugador) { document.body.classList.remove('j' + jugador); document.body.classList.add('j' + d.jugador); }
+  if (d.muerto && !muerto) navigator.vibrate?.([120, 60, 200]);
   jugador = d.jugador; muerto = !!d.muerto;
+  const carga = '●'.repeat(Math.max(0, d.balas | 0)) + '○'.repeat(Math.max(0, 5 - (d.balas | 0)));
+  if ($('balas').textContent !== carga) $('balas').textContent = carga;
+  const mina = 'Mina ' + Math.max(0, d.minas | 0);
+  if ($('mina').textContent !== mina) { $('mina').textContent = mina; $('mina').classList.toggle('vacia', !(d.minas > 0)); }
+  const bajas = '✕ ' + (d.bajas | 0);
+  if ($('bajas').textContent !== bajas) $('bajas').textContent = bajas;
   $('alta').classList.add('oculto');
   document.body.classList.toggle('menu', d.opciones.length > 0);
   ['op0', 'op1'].forEach((id, k) => { $(id).classList.toggle('oculto', !d.opciones[k]); if ($(id).textContent !== (d.opciones[k] || '')) $(id).textContent = d.opciones[k] || ''; });
@@ -123,7 +131,7 @@ function enlazar() {
   p.on('open', () => {
     const c = con = p.connect('tanques-' + sala);
     c.on('open', () => {
-      const hola = () => c.send({ id: yo, nombre, f: m.f, n: m.n, s: m.s, c: m.c });
+      const hola = () => c.send({ id: yo, nombre, f: m.f, n: m.n, s: m.s, c: m.c, p: m.p });
       hola();
       presentar = setInterval(hola, 1000);
       llamadas = 0; proxima = Date.now();
