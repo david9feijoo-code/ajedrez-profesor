@@ -113,19 +113,8 @@ function pintarLista() {
   $('seguir').disabled = $('otra').disabled = !jugadores.some(Boolean);
 }
 
-/* ---------- Sonido ---------- */
-let audio = null;
-for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { audio ||= new AudioContext(); audio.resume(); });
-function sonido(f, dur, tipo = 'square', vol = 0.08) {
-  if (audio?.state !== 'running') return;
-  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
-  o.type = tipo; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f / 4), t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(audio.destination); o.start(); o.stop(t + dur);
-}
-
 /* ---------- Mundo ---------- */
-let mapa, tanques = [], balas = [], minas = [], chispas = [], nivel = 0, vidas = 3, fase = 'sala', reloj = 0, vivosNivel = null, pausa = false, ronda = 0, temblor = 0;
+let mapa, tanques = [], balas = [], minas = [], chispas = [], nivel = 0, vidas = 3, fase = 'sala', reloj = 0, vivosNivel = null, pausa = false, ronda = 0, temblor = 0, avisos = [];
 const solido = (x, y) => x < 0 || y < 0 || x >= AN || y >= AL || mapa[y | 0][x | 0] > 0;
 function choca(x, y, r) {
   if (x < r || y < r || x > AN - r || y > AL - r) return true;
@@ -148,7 +137,7 @@ function cargar(repetir) {
   // Los enemigos ya destruidos no vuelven al repetir el nivel.
   tanques = n.e.flatMap(([tipo, x, y], k) => vivosNivel[k] ? [{ ...duro(TIPOS[tipo], d), tipo, k, x, y, ang: Math.PI, torre: Math.PI, objetivo: null, espera: 1.5 + Math.random(), pensar: 0, meta: null, cambio: 0, mina: 3, vivo: true, escudo: 0 }] : []);
   jugadores.forEach(j => j && nacer(j.i));
-  balas = []; minas = []; chispas = [];
+  balas = []; minas = []; chispas = []; avisos = [];
 }
 // El mismo tanque enemigo es algo más torpe al principio y más fino hacia el nivel 100.
 const duro = (t, d) => ({ ...t, vel: t.vel * (0.85 + 0.25 * d), cad: t.cad * (1.3 - 0.5 * d), error: t.error * (1.5 - 0.9 * d) });
@@ -157,13 +146,13 @@ function disparar(t) {
   t.espera = t.cad;
   balas.push({ x: t.x, y: t.y, vx: Math.cos(t.torre) * t.bala, vy: Math.sin(t.torre) * t.bala, reb: t.reb, de: t, fuera: false, vida: 7 });
   t.fogonazo = performance.now() + 90;
-  sonido(t.bala > 7 ? 520 : 300, 0.12);
+  fx(t.bala > 7 ? 'cohete' : 'tiro');
   return true;
 }
 function minar(t) {
   if (minas.filter(m => m.de === t).length >= 2) return;
   minas.push({ x: t.x, y: t.y, t: 8, de: t, armada: false });
-  sonido(180, 0.08, 'triangle');
+  fx('mina');
 }
 function particulas(x, y, color, n) {
   const azar = (a, b) => a + Math.random() * (b - a);
@@ -176,19 +165,25 @@ function particulas(x, y, color, n) {
   for (let i = 0; i < 10; i++) suelta('humo', azar(0.2, 1.1), azar(0.6, 1.3), azar(0.2, 0.4));
   temblor = Math.max(temblor, n > 30 ? 0.22 : 0.12);
 }
-function destruir(t) {
+function destruir(t, por) {
   if (!t.vivo || t.escudo > 0) return;
   t.vivo = false;
   particulas(t.x, t.y, t.color, 30);
-  sonido(140, 0.4, 'sawtooth', 0.15);
-  if (t.tipo) vivosNivel[t.k] = false;
+  fx('explosion');
+  chispas.push({ tipo: 'cruz', x: t.x, y: t.y, vx: 0, vy: 0, t: 1, dura: 1, r: 1, color: t.color });
+  if (t.tipo) {
+    vivosNivel[t.k] = false;
+    const j = por && por.jugador !== undefined && jugadores[por.jugador];
+    if (j) { j.bajas++; rotulo(t.x, t.y, '+1 ' + j.nombre, COLORES[j.i]); }
+  } else rotulo(t.x, t.y, '¡Tocado!', t.color);
 }
+const rotulo = (x, y, texto, color) => avisos.push({ x, y, texto, color, t: 1.3 });
 function estallar(m) {
   if (m.fuera) return;
   m.fuera = true;
   particulas(m.x, m.y, '#ffc83d', 40);
-  sonido(90, 0.6, 'sawtooth', 0.2);
-  for (const t of tanques) if (t.vivo && Math.hypot(t.x - m.x, t.y - m.y) < EXPLOSION) destruir(t);
+  fx('explosion');
+  for (const t of tanques) if (t.vivo && Math.hypot(t.x - m.x, t.y - m.y) < EXPLOSION) destruir(t, m.de);
   for (let y = 0; y < AL; y++) for (let x = 0; x < AN; x++)
     if (mapa[y][x] === 2 && Math.hypot(x + 0.5 - m.x, y + 0.5 - m.y) < EXPLOSION) { mapa[y][x] = 0; particulas(x + 0.5, y + 0.5, '#d99a5b', 8); }
   for (const o of minas) if (!o.fuera && Math.hypot(o.x - m.x, o.y - m.y) < EXPLOSION) estallar(o);
@@ -320,6 +315,7 @@ function elegir(k) {
   if (!o || !jugadores.some(Boolean)) return;
   if (o.nivel < 0) return pausar(false);
   pausa = false; nivel = o.nivel; vidas = 3;
+  jugadores.forEach(j => j && (j.bajas = 0));
   intro();
 }
 // 'auto': se han ido todos los móviles y se sigue solo cuando vuelva uno.
@@ -331,6 +327,7 @@ function pausar(v) {
   for (const t of tanques) if (!t.tipo) t.escudo = 2;
   avisarTodos();
 }
+const tanteo = () => jugadores.filter(Boolean).sort((a, b) => b.bajas - a.bajas).map(j => `${j.nombre} ${j.bajas}`).join('   ·   ');
 function cartel(titulo, texto, { qr = false, velo = false } = {}) {
   $('cartel').classList.remove('oculto');
   $('cartel').classList.toggle('velo', velo);
@@ -346,12 +343,13 @@ function cartel(titulo, texto, { qr = false, velo = false } = {}) {
   avisarTodos();
 }
 let tope = Math.max(0, Math.min(NIVELES.length - 1, localStorage.getItem('nivel-tanques') | 0));
-function intro(repetir) {
+function intro(repetir, extra) {
   cargar(repetir);
   fase = 'intro'; reloj = 2.5;
   if (nivel > tope) localStorage.setItem('nivel-tanques', tope = nivel);
   const vivos = tanques.filter(t => t.tipo), n = vivos.length;
-  cartel('Nivel ' + (nivel + 1), `${n} ${n === 1 ? 'enemigo' : 'enemigos'}: ${[...new Set(vivos.map(t => t.nombre))].join(', ')} · Vidas: ${vidas}`, { velo: true });
+  cartel('Nivel ' + (nivel + 1), `${n} ${n === 1 ? 'enemigo' : 'enemigos'}: ${[...new Set(vivos.map(t => t.nombre))].join(', ')} · Vidas: ${vidas}${extra ? ' · ¡Vida extra!' : ''}`, { velo: true });
+  fx('nivel');
 }
 $('seguir').onclick = () => elegir(0);
 $('otra').onclick = () => elegir(1);
@@ -364,20 +362,23 @@ addEventListener('keydown', e => {
 
 function paso(dt) {
   if (pausa) return;
-  if (fase === 'intro') { if ((reloj -= dt) <= 0) { fase = 'juego'; $('cartel').classList.add('oculto'); if (!jugadores.some(Boolean)) pausar('auto'); } return; }
+  avisos = avisos.filter(a => (a.t -= dt) > 0);
+  if (fase === 'intro') { if ((reloj -= dt) <= 0) { fase = 'juego'; fx('ya'); rotulo(AN / 2, AL / 2, '¡YA!', '#ffc83d'); $('cartel').classList.add('oculto'); if (!jugadores.some(Boolean)) pausar('auto'); } return; }
   for (const c of chispas) { c.x += c.vx * dt; c.y += c.vy * dt; c.t -= dt; }
   chispas = chispas.filter(c => c.t > 0);
   if (fase === 'superado') {
     if ((reloj -= dt) > 0) return;
-    if (++nivel >= NIVELES.length) { nivel = NIVELES.length - 1; fase = 'victoria'; return cartel('¡Victoria!', 'Habéis superado los ' + NIVELES.length + ' niveles.', { qr: true }); }
-    if (nivel % 3 === 0) vidas++; // vida extra cada tres niveles
-    return intro();
+    if (++nivel >= NIVELES.length) { nivel = NIVELES.length - 1; fase = 'victoria'; return cartel('¡Victoria!', 'Habéis superado los ' + NIVELES.length + ' niveles. Tanques destruidos: ' + tanteo(), { qr: true }); }
+    const extra = nivel % 3 === 0;
+    if (extra) { vidas++; fx('vida'); } // vida extra cada tres niveles
+    return intro(false, extra);
   }
   if (fase === 'caidos') {
     if ((reloj -= dt) > 0) return;
     if (--vidas > 0) return intro(true);
     fase = 'derrota';
-    return cartel('Fin de la partida', 'Os habéis quedado sin vidas en el nivel ' + (nivel + 1) + '.', { qr: true });
+    fx('caidos');
+    return cartel('Fin de la partida', 'Sin vidas en el nivel ' + (nivel + 1) + '. Tanques destruidos: ' + tanteo(), { qr: true });
   }
   if (fase !== 'juego' || !jugadores.some(Boolean)) return;
   for (const t of tanques) {
@@ -398,28 +399,32 @@ function paso(dt) {
   for (const b of balas) {
     b.vida -= dt;
     for (let k = 0; k < 4 && !b.fuera2; k++) {
-      if (!avanzar(b, dt / 4) || b.vida <= 0) { b.fuera2 = true; particulas(b.x, b.y, '#fff4df', 5); break; }
+      const reb = b.reb;
+      if (!avanzar(b, dt / 4) || b.vida <= 0) { b.fuera2 = true; particulas(b.x, b.y, '#fff4df', 5); fx('choque'); break; }
+      if (b.reb !== reb) { particulas(b.x, b.y, '#ffe27a', 4); fx('rebote'); }
       if (!b.fuera && Math.hypot(b.x - b.de.x, b.y - b.de.y) > R + 0.15) b.fuera = true;
       const t = tanques.find(o => o.vivo && (o !== b.de || b.fuera) && Math.hypot(o.x - b.x, o.y - b.y) < R + 0.08);
-      if (t) { b.fuera2 = true; destruir(t); particulas(b.x, b.y, '#fff4df', 5); break; }
+      if (t) { b.fuera2 = true; destruir(t, b.de); particulas(b.x, b.y, '#fff4df', 5); break; }
       const m = minas.find(o => !o.fuera && (o.armada || o.de !== b.de) && Math.hypot(o.x - b.x, o.y - b.y) < 0.35);
       if (m) { b.fuera2 = true; estallar(m); break; }
       const otra = balas.find(o => o !== b && !o.fuera2 && Math.hypot(o.x - b.x, o.y - b.y) < 0.24);
-      if (otra) { b.fuera2 = otra.fuera2 = true; particulas(b.x, b.y, '#fff4df', 10); }
+      if (otra) { b.fuera2 = otra.fuera2 = true; particulas(b.x, b.y, '#fff4df', 10); fx('choque'); }
     }
   }
   balas = balas.filter(b => !b.fuera2);
   for (const m of minas) {
     if (m.fuera) continue;
+    const antesT = m.t;
     m.t -= dt;
+    if (m.t < 2 && (antesT * 4 | 0) !== (m.t * 4 | 0)) fx('pitido');
     // Se arma cuando quien la puso se ha apartado; entonces salta si se acerca otro.
     if (!m.armada && Math.hypot(m.de.x - m.x, m.de.y - m.y) > 1.2) m.armada = true;
     const pisada = m.armada && m.t < 6.5 && tanques.some(t => t.vivo && !!t.tipo !== !!m.de.tipo && Math.hypot(t.x - m.x, t.y - m.y) < 0.9);
     if (m.t <= 0 || pisada) estallar(m);
   }
   minas = minas.filter(m => !m.fuera);
-  if (!tanques.some(t => t.tipo && t.vivo)) { fase = 'superado'; reloj = 2.5; sonido(880, 0.5, 'triangle', 0.2); cartel('¡Nivel superado!', '', { velo: true }); }
-  else if (!tanques.some(t => !t.tipo && t.vivo)) { fase = 'caidos'; reloj = 2; cartel('¡Tocados!', vidas > 2 ? 'Os quedan ' + (vidas - 1) + ' vidas.' : vidas > 1 ? 'Os queda 1 vida.' : '', { velo: true }); }
+  if (!tanques.some(t => t.tipo && t.vivo)) { fase = 'superado'; reloj = 3; fx('superado'); cartel('¡Nivel superado!', 'Tanques destruidos: ' + tanteo(), { velo: true }); }
+  else if (!tanques.some(t => !t.tipo && t.vivo)) { fase = 'caidos'; reloj = 2.2; fx('caidos'); cartel('¡Tocados!', vidas > 2 ? 'Os quedan ' + (vidas - 1) + ' vidas.' : vidas > 1 ? 'Os queda 1 vida.' : '', { velo: true }); }
 }
 
 /* ---------- Dibujo ---------- */
@@ -565,6 +570,15 @@ function dibujar() {
   const X = x => ox + x * c, Y = y => oy + y * c;
   const en = marcas.getContext('2d');
   chispas = chispas.filter(p => {
+    if (p.tipo === 'cruz') {
+      en.lineCap = 'round';
+      for (const [grosor, color] of [[0.2, '#2b1a10aa'], [0.1, p.color]]) {
+        en.strokeStyle = color; en.lineWidth = c * grosor; en.beginPath();
+        for (const s of [-1, 1]) { en.moveTo((p.x - 0.28) * c, (p.y - 0.28 * s) * c); en.lineTo((p.x + 0.28) * c, (p.y + 0.28 * s) * c); }
+        en.stroke();
+      }
+      return false;
+    }
     if (p.tipo !== 'marca') return true;
     const m = en.createRadialGradient(p.x * c, p.y * c, 0, p.x * c, p.y * c, p.r * c);
     m.addColorStop(0, '#1b0f08bb'); m.addColorStop(0.6, '#2a180c66'); m.addColorStop(1, '#2a180c00');
@@ -598,6 +612,14 @@ function dibujar() {
     const an = g.measureText(nombre).width + c * 0.3;
     caja(X(t.x) - an / 2, Y(t.y) - c * 1.02, an, c * 0.42, c * 0.12, '#17142acc');
     g.fillStyle = t.color; g.fillText(nombre, X(t.x), Y(t.y) - c * 0.71);
+  }
+  for (const a of avisos) {
+    g.globalAlpha = Math.min(1, a.t * 2);
+    g.font = `800 ${c * (a.texto === '¡YA!' ? 2.4 : 0.5)}px Bricolage,system-ui`; g.textAlign = 'center';
+    g.lineWidth = c * 0.12; g.strokeStyle = '#17142a'; g.lineJoin = 'round';
+    const y = Y(a.y) - (1.3 - a.t) * c * 0.8;
+    g.strokeText(a.texto, X(a.x), y); g.fillStyle = a.color; g.fillText(a.texto, X(a.x), y);
+    g.globalAlpha = 1;
   }
   g.restore();
   g.fillStyle = '#fff4df'; g.font = `800 ${c * 0.55}px Bricolage,system-ui`;
