@@ -24,7 +24,7 @@ button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:.18rem solid var(--sol);outline-offset:.15rem}
 input[type=text],input[type=search]{width:100%;padding:.6em .9em;border:.12rem solid var(--linea);border-radius:var(--radio);background:var(--panel);color:var(--crema)}
 input::placeholder{color:var(--suave);opacity:1}
-.j0{--color:var(--coral)}.j1{--color:var(--cielo)}
+.j0{--color:var(--coral)}.j1{--color:var(--cielo)}.j2{--color:#7ee2a8}.j3{--color:#c79bff}
 .oculto{display:none!important}
 .suave{color:var(--suave)}
 .aviso{color:var(--sol);font-weight:600}
@@ -100,6 +100,14 @@ input::placeholder{color:var(--suave);opacity:1}
 #controles .logo{width:9rem}
 #controles div{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem}
 
+/* Tres o cuatro cantantes */
+#juego.muchos{grid-template:minmax(0,1fr) auto auto/repeat(var(--n),minmax(0,1fr))}
+.muchos .cantante{grid-column:auto;text-align:left}
+.muchos .cantante.j1 .voz i{transform-origin:left}
+.muchos .cantante .puntos{font-size:2.4rem}
+.muchos #controles{grid-area:3/1/auto/-1;flex-direction:row;justify-content:center}
+.muchos #controles .logo{width:7rem}
+
 /* ---------- Resultados ---------- */
 #final{position:fixed;inset:0;z-index:5;overflow:hidden;background:var(--fondo);display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:1.8rem 2rem 1.6rem;text-align:center}
 #final header{padding:0 11rem}
@@ -113,6 +121,8 @@ input::placeholder{color:var(--suave);opacity:1}
 .res .columna{flex:none;height:calc(var(--h)*(100% - 9rem));min-height:4.6rem;color:var(--tinta);border-radius:var(--radio) var(--radio) 0 0;padding:.6rem .8rem;font-size:1.6rem;font-weight:800;line-height:1.1;text-transform:uppercase;overflow-wrap:anywhere;animation:sube 1.1s cubic-bezier(.2,.8,.2,1) both;
   background:repeating-linear-gradient(#0000 0 4.35rem,#0000003d 0 4.6rem,var(--fondo) 0 4.95rem),var(--color)}
 .res .columna small{display:block;font-size:1.05rem;font-weight:700;margin-top:.2rem;text-transform:none}
+#podio.muchos{gap:1.2rem}
+#podio.muchos .p{font-size:min(4.2rem,7vw)}
 #final footer{border-top:.25rem solid var(--crema);padding-top:1rem;display:flex;align-items:center;justify-content:center;gap:1.5rem}
 #volver{font-size:1.25rem}
 #final .nadie{align-self:center;font-size:2.2rem;font-weight:700}
@@ -162,6 +172,13 @@ input::placeholder{color:var(--suave);opacity:1}
   #juego{grid-template:auto auto auto/1fr 1fr;align-content:center}
   #escena{height:auto;width:100%}
   .cantante.j1{grid-column:2}
+  #juego.muchos{grid-template:auto auto auto auto/1fr 1fr}
+  .muchos .cantante{grid-row:auto}
+  .muchos #controles{grid-area:auto/1/auto/-1;flex-direction:column}
+  #podio.muchos{gap:.4rem}
+  #podio.muchos .p{font-size:1.7rem}
+  #podio.muchos .f{font-size:.85rem}
+  #podio.muchos .columna{font-size:.8rem;padding-inline:.2rem}
   .cantante{align-self:stretch}
   .cantante .nombre{font-size:1.05rem}
   .cantante .puntos{font-size:2.2rem}

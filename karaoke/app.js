@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const jugadores = [null, null];
+const jugadores = [null, null, null, null];
 let posicion = 0, actual = null, player = null, jugando = false, pendiente = null, reloj = 0;
 
 const limpio = s => String(s).replace(/[<>&"]/g, '');
@@ -93,7 +93,7 @@ function pintarLista() {
     `<div class="plaza j${i} ${j ? 'llena' : ''}">${j ? j.nombre : 'Cantante ' + (i + 1) + ', esperando'}</div>`).join('');
   $('microPC').disabled = microPC;
   $('microPC').classList.toggle('oculto', !jugadores.includes(null));
-  $('guia').textContent = jugadores.includes(null) ? 'Elige una canción y escanead el código que salga.' : '¡Estáis los dos! Elige una canción.';
+  $('guia').textContent = jugadores.includes(null) ? 'Elige una canción y escanead el código que salga.' : '¡Estáis todos! Elige una canción.';
   revisarEspera();
 }
 
@@ -285,6 +285,10 @@ const paneles = [...document.querySelectorAll('.cantante')];
 
 function dibujar() {
   if (!jugando) return;
+  // Con dos, un marcador a cada lado; con más, en fila bajo el vídeo.
+  const n = jugadores.filter(Boolean).length;
+  $('juego').classList.toggle('muchos', n > 2 || !!(jugadores[2] || jugadores[3]));
+  $('juego').style.setProperty('--n', n);
   jugadores.forEach((j, i) => {
     const p = paneles[i];
     p.classList.toggle('oculto', !j);
@@ -318,11 +322,11 @@ function animarResultados(res, mejor, empate) {
     cartel.textContent = empate ? '¡Empate!' : '¡Gana ' + g.nombre + '!';
     if (!empate) { cartel.classList.add('j' + g.i); caja.querySelector('.res.j' + g.i).classList.add('gana'); }
     cartel.classList.add('ya');
-    const colores = ['#ff8163', '#62ccff', '#ffc83d', '#fff4df'];
+    const colores = ['#ff8163', '#62ccff', '#7ee2a8', '#c79bff', '#ffc83d', '#fff4df'];
     for (let i = 0; i < 90; i++) {
       const c = document.createElement('i');
       c.className = 'confeti';
-      c.style.cssText = `left:${Math.random() * 100}%;background:${colores[i % 4]};animation-delay:${Math.random() * 1.2}s;animation-duration:${2.5 + Math.random() * 2}s`;
+      c.style.cssText = `left:${Math.random() * 100}%;background:${colores[i % 6]};animation-delay:${Math.random() * 1.2}s;animation-duration:${2.5 + Math.random() * 2}s`;
       caja.append(c);
     }
   };
@@ -347,14 +351,14 @@ function terminar() {
   if (!jugando) return;
   if (player.fallido) { jugando = false; player.parar(); quitarAusentes(); return alMenu(); }
   const res = jugadores.map((j, i) => j && { i, nombre: j.nombre, p: puntos(j) }).filter(Boolean);
-  const mejor = Math.max(...res.map(r => r.p)), empate = res.length > 1 && res[0].p === res[1].p;
+  const mejor = Math.max(...res.map(r => r.p)), empate = res.length > 1 && res.filter(r => r.p === mejor).length > 1;
   jugando = false;
   player.parar();
   quitarAusentes();
-  $('final').innerHTML = `<header><h2></h2><p></p>${res.length > 1 ? '<div id="ganador" role="status"></div>' : ''}</header>` + (res.length ? '<div id="podio">' + res.map(r =>
+  $('final').innerHTML = `<header><h2></h2><p></p>${res.length > 1 ? '<div id="ganador" role="status"></div>' : ''}</header>` + (res.length ? `<div id="podio"${res.length > 2 ? ' class="muchos"' : ''}>` + res.map(r =>
     `<div class="res j${r.i}"><span class="p">0</span><span class="f">${frase(r.p)}</span>
      <div class="columna" style="--h:${r.p / 10000}">${r.nombre}${
-      res.length > 1 ? `<small>${empate ? 'Empate' : r.p === mejor ? 'Gana el duelo' : 'Pide la revancha'}</small>` : ''}</div></div>`).join('') + '</div>'
+      res.length > 1 ? `<small>${r.p !== mejor ? 'Pide la revancha' : empate ? 'Empate' : res.length > 2 ? 'Gana' : 'Gana el duelo'}</small>` : ''}</div></div>`).join('') + '</div>'
     : '<p class="nadie">No había nadie cantando</p>') +
     `<footer><button id="volver" class="fuerte">Otra canción</button><span class="suave">Sobre 10000: suma cada nota que sostienes; no comprueba la melodía</span></footer>`;
   $('final').querySelector('h2').textContent = actual.t;

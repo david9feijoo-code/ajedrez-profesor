@@ -72,7 +72,7 @@ function cortar() {
   peer = con = null;
   clearTimeout(plazo);
   clearTimeout(espera);
-  document.body.classList.remove('dentro', 'j0', 'j1');
+  document.body.classList.remove('dentro', 'j0', 'j1', 'j2', 'j3');
   p?.destroy();
 }
 
@@ -103,9 +103,9 @@ function enlazar() {
       if (d.lleno) {
         cortar();
         activo = false;
-        return fallo('Ya hay dos cantantes. Cuando uno lo deje, vuelve a conectar.');
+        return fallo('Ya hay cuatro cantantes. Cuando uno lo deje, vuelve a conectar.');
       }
-      if (d.jugador !== 0 && d.jugador !== 1) return;
+      if (![0, 1, 2, 3].includes(d.jugador)) return;
       dentro = true;
       clearTimeout(plazo);
       $('titulo').textContent = nombre;
