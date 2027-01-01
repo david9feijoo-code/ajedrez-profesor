@@ -61,8 +61,8 @@ function alta(id, nombre, con) {
   if (i < 0) i = jugadores.findIndex(j => !j.vivo);
   if (i < 0) return -1;
   const antes = jugadores[i], mismo = antes && (antes.id === id || antes.nombre === nombre);
-  const j = { id, nombre, con, vivo: true, v: 0, ultimo: Date.now(), puntos: 0, seguidas: 0, previo: null };
-  if (mismo) j.puntos = antes.puntos;
+  const j = { id, nombre, con, vivo: true, v: 0, ultimo: Date.now(), puntos: 0, seguidas: 0, previo: null, ruido: [], puerta: PUERTA };
+  if (mismo) { j.puntos = antes.puntos; j.puerta = antes.puerta; }
   jugadores[i] = j;
   if (antes) { const vieja = antes.con; antes.con = null; vieja?.close(); }
   pintarLista();
@@ -190,7 +190,7 @@ function crearYT(id) {
 function ponerYT(cancion) {
   actual = cancion;
   apuntarCantada(cancion);
-  for (const j of jugadores) if (j) { j.puntos = j.seguidas = 0; j.previo = null; }
+  for (const j of jugadores) if (j) { j.puntos = j.seguidas = 0; j.previo = null; j.ruido = []; j.puerta = PUERTA; }
   $('menu').classList.add('oculto');
   $('juego').classList.remove('oculto');
   mensaje('');
@@ -262,11 +262,18 @@ cargarYT().catch(() => {});
 /* ---------- Puntuación ---------- */
 // Sin partitura: cuánto cantas y si sostienes las notas. No sabe cuál es la melodía.
 const ENTRADA = 12; // segundos de cada vídeo que no puntúan
+const PUERTA = 0.025; // volumen mínimo para que algo cuente como voz
 function medir(j, d) {
   j.ultimo = Date.now();
   j.v = typeof d?.v === 'number' && d.v > 0 ? Math.min(1, d.v) : 0;
   if (!jugando || !player.activo()) return;
-  const m = typeof d?.m === 'number' && d.m > 20 && d.m < 120 ? d.m : null;
+  // En la entrada se mide lo que le llega a cada micro de los altavoces: luego la voz tiene que sobresalir.
+  if (player.segundo() < ENTRADA) {
+    j.ruido.push(j.v);
+    const medio = [...j.ruido].sort((a, b) => a - b)[j.ruido.length >> 1];
+    j.puerta = Math.min(0.09, Math.max(PUERTA, 1.8 * medio));
+  }
+  const m = j.v >= j.puerta && typeof d?.m === 'number' && d.m > 20 && d.m < 120 ? d.m : null;
   const firme = m !== null && j.previo !== null && Math.abs(m - j.previo) < 0.6;
   j.previo = m;
   j.seguidas = firme ? j.seguidas + 1 : 0;
