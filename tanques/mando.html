@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin">
+<meta name="robots" content="noindex,nofollow">
+<title>Mando · Tanques Taboada</title>
+<link rel="stylesheet" href="estilo.css?v=2">
+</head>
+<body class="mando">
+<div id="pad">
+  <div id="barra">Conectando…</div>
+  <div class="palanca" id="mover"><b></b><i></i>Mover</div>
+  <div id="botones"><button id="op0" class="oculto"></button><button id="op1" class="oculto"></button><button id="mina">Mina</button></div>
+  <div class="palanca" id="apuntar"><b></b><i></i>Arrastra para apuntar · suelta o toca para disparar</div>
+</div>
+<div id="alta">
+  <h1>Tanques Taboada</h1>
+  <input id="nombre" maxlength="12" placeholder="Tu nombre" autocomplete="off">
+  <button id="entrar">Entrar</button>
+  <p id="estado">Mejor con el móvil en horizontal.</p>
+</div>
+<script src="../karaoke/lib/mqtt.min.js"></script>
+<script src="../karaoke/rele.js?v=1"></script>
+<script src="directo.js?v=2"></script>
+<script src="mando.js?v=2"></script>
+</body>
+</html>

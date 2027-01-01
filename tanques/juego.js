@@ -1,0 +1,491 @@
+const $ = id => document.getElementById(id);
+const AN = 22, AL = 13, R = 0.38, EXPLOSION = 1.6;
+const COLORES = ['#ff8163', '#62ccff', '#7ee2a8', '#f49ad5'];
+const SALIDAS = [[1.5, 4.5], [1.5, 8.5], [1.5, 2.5], [1.5, 10.5]];
+// vel: casillas/s · bala: velocidad · reb: rebotes · max: balas a la vez · cad: s entre tiros · error: puntería
+const TIPOS = {
+  torreta:  { color: '#b59b72', vel: 0,   bala: 4.5, reb: 1, max: 1, cad: 2.8, error: 0.22, giro: 1.2, nombre: 'Torreta' },
+  patrulla: { color: '#9aa0ad', vel: 1.2, bala: 4.5, reb: 1, max: 1, cad: 2.4, error: 0.16, giro: 2, nombre: 'Patrulla' },
+  cohete:   { color: '#1f7f78', vel: 1.0, bala: 8.5, reb: 0, max: 1, cad: 2.4, error: 0.08, giro: 2.5, nombre: 'Cohete' },
+  minador:  { color: '#e8c93a', vel: 2.4, bala: 4.5, reb: 1, max: 1, cad: 3,   error: 0.18, giro: 3, minas: true, nombre: 'Minador' },
+  cazador:  { color: '#a8132e', vel: 1.8, bala: 5.5,  reb: 1, max: 2, cad: 1.2, error: 0.1, giro: 4, persigue: true, esquiva: true, nombre: 'Cazador' },
+  franco:   { color: '#f7f3e8', vel: 0,   bala: 8,   reb: 2, max: 2, cad: 1.9, error: 0.01, giro: 3.5, nombre: 'Francotirador' }
+};
+
+/* ---------- Móviles ---------- */
+let sala = sessionStorage.getItem('sala-tanques');
+if (!/^[0-9a-f]{32}$/.test(sala)) {
+  sala = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  sessionStorage.setItem('sala-tanques', sala);
+}
+const qr = qrcode(0, 'M');
+qr.addData(new URL('mando.html#' + sala, location.href).href); qr.make();
+$('qr').innerHTML = qr.createSvgTag({ scalable: true, margin: 0 });
+
+const jugadores = [null, null, null, null];
+const limpio = s => String(s).replace(/[<>&"]/g, '').slice(0, 12);
+const eje = v => Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0;
+// Quien pierde la conexión recupera su tanque tal como estaba (también si ya lo habían tocado en este intento).
+const ausentes = new Map();
+const peer = new Peer('tanques-' + sala);
+peer.on('open', () => $('aviso').textContent = '');
+peer.on('error', () => $('aviso').textContent = 'Sin conexión para los móviles. Comprueba internet.');
+peer.on('connection', con => {
+  let j = null;
+  const plazo = setTimeout(() => con.close(), 8000);
+  con.on('data', d => {
+    if (j) return j.con === con && mando(j, d);
+    if (typeof d?.id !== 'string' || typeof d.nombre !== 'string') return;
+    clearTimeout(plazo);
+    let i = jugadores.findIndex(x => x?.id === d.id);
+    if (i < 0) i = jugadores.indexOf(null);
+    if (i < 0) { con.send({ lleno: true }); return setTimeout(() => con.close(), 1500); }
+    const antes = jugadores[i], fuera = ausentes.get(d.id);
+    // Los contadores se toman de partida: lo pulsado antes de reconectar no vuelve a disparar.
+    const este = j = jugadores[i] = { i, id: d.id, nombre: limpio(d.nombre) || 'Jugador', con, ultimo: Date.now(), q: -1, mx: 0, my: 0, ax: antes?.ax ?? 1, ay: antes?.ay ?? 0, tiros: 0, pend: 0, f: d.f | 0, n: d.n | 0, s: d.s | 0, c: d.c | 0 };
+    j.directo = new Directo(x => con.send({ rtc: x }), x => jugadores[i] === este && mando(este, x));
+    if (antes) { const vieja = antes.con; antes.con = null; antes.directo.cerrar(); vieja?.close(); }
+    ausentes.delete(d.id);
+    if (!tanques.some(t => t.jugador === i) && fase !== 'sala') {
+      if (fuera?.ronda === ronda) tanques.push(Object.assign(fuera.t, { jugador: i, color: COLORES[i], escudo: 2 }));
+      else nacer(i);
+    }
+    if (pausa === 'auto') pausar(false);
+    avisar(j); pintarLista();
+  });
+  con.on('close', () => { if (j && j.con === con) salir(j); });
+});
+addEventListener('pagehide', () => peer.destroy());
+addEventListener('pageshow', e => e.persisted && location.reload());
+
+function mando(j, d) {
+  if (!d || typeof d !== 'object') return;
+  j.ultimo = Date.now();
+  if (d.rtc) return j.directo.senal(d.rtc);
+  if (d.id !== undefined) return avisar(j);
+  // Cada mensaje puede llegar por dos caminos y desordenado: solo vale si es más nuevo que el último.
+  if (!(d.q > j.q)) return;
+  j.q = d.q;
+  j.mx = eje(d.mx); j.my = eje(d.my);
+  if (eje(d.ax) || eje(d.ay)) { j.ax = eje(d.ax); j.ay = eje(d.ay); }
+  const pulsa = k => { const v = d[k] | 0, mas = Math.max(0, v - j[k]); j[k] = Math.max(j[k], v); return mas; };
+  const tiros = pulsa('f'), mina = pulsa('n'), t = tanques.find(x => x.jugador === j.i);
+  if (t?.vivo && fase === 'juego' && !pausa) {
+    if (tiros) { j.tiros = Math.min(2, j.tiros + tiros); j.pend = 0.5; tirar(j, t); }
+    if (mina) minar(t);
+  }
+  if (pulsa('s')) elegir(0);
+  if (pulsa('c')) elegir(1);
+}
+// Dos toques muy seguidos no pierden el segundo tiro: espera a que el cañón esté listo.
+function tirar(j, t) {
+  if (!j.tiros || t.espera > 0) return;
+  t.torre = Math.atan2(j.ay, j.ax);
+  if (disparar(t)) j.tiros--;
+}
+const noticia = j => ({ jugador: j.i, opciones: opciones().map(o => o.texto), muerto: tanques.some(t => t.jugador === j.i && !t.vivo) });
+const avisar = j => j.con?.send(noticia(j));
+const avisarTodos = () => jugadores.forEach(j => j && avisar(j));
+function salir(j) {
+  const con = j.con, t = tanques.find(t => t.jugador === j.i);
+  j.con = null; con?.close(); j.directo.cerrar();
+  if (t) ausentes.set(j.id, { ronda, t });
+  jugadores[j.i] = null;
+  tanques = tanques.filter(o => o !== t);
+  pintarLista();
+  if (fase === 'juego' && !pausa && !jugadores.some(Boolean)) pausar('auto');
+}
+setInterval(() => {
+  for (const j of jugadores) {
+    if (!j) continue;
+    if (Date.now() - j.ultimo > 7000) salir(j);
+    else avisar(j);
+  }
+  pintarLista();
+}, 700);
+// Latido por el canal directo: el móvil nota enseguida si se corta y vuelve a internet.
+setInterval(() => jugadores.forEach(j => j?.directo.enviar(noticia(j))), 130);
+const via = j => j.directo.vivo() ? 'directo' : 'por internet';
+let listaAntes = '';
+function pintarLista() {
+  const html = jugadores.map((j, i) => `<div class="plaza j${i} ${j ? 'llena' : ''}">${j ? `${j.nombre}<small>${via(j)}</small>` : 'Jugador ' + (i + 1)}</div>`).join('');
+  if (html !== listaAntes) $('lista').innerHTML = listaAntes = html;
+  $('seguir').disabled = $('otra').disabled = !jugadores.some(Boolean);
+}
+
+/* ---------- Sonido ---------- */
+let audio = null;
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { audio ||= new AudioContext(); audio.resume(); });
+function sonido(f, dur, tipo = 'square', vol = 0.08) {
+  if (audio?.state !== 'running') return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.type = tipo; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f / 4), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(audio.destination); o.start(); o.stop(t + dur);
+}
+
+/* ---------- Mundo ---------- */
+let mapa, tanques = [], balas = [], minas = [], chispas = [], nivel = 0, vidas = 3, fase = 'sala', reloj = 0, vivosNivel = null, pausa = false, ronda = 0;
+const solido = (x, y) => x < 0 || y < 0 || x >= AN || y >= AL || mapa[y | 0][x | 0] > 0;
+function choca(x, y, r) {
+  if (x < r || y < r || x > AN - r || y > AL - r) return true;
+  for (let cy = (y - r) | 0; cy <= (y + r) | 0; cy++)
+    for (let cx = (x - r) | 0; cx <= (x + r) | 0; cx++)
+      if (mapa[cy]?.[cx] && Math.hypot(x - Math.max(cx, Math.min(x, cx + 1)), y - Math.max(cy, Math.min(y, cy + 1))) < r) return true;
+  return false;
+}
+function nacer(i) {
+  const [x, y] = SALIDAS[i];
+  tanques = tanques.filter(t => t.jugador !== i);
+  tanques.push({ jugador: i, x, y, ang: 0, torre: 0, color: COLORES[i], vel: 2.7, bala: 6, reb: 1, max: 5, cad: 0.22, espera: 0, vivo: true, escudo: 2 });
+}
+function cargar(repetir) {
+  const n = NIVELES[nivel], d = nivel / (NIVELES.length - 1);
+  ronda++; ausentes.clear();
+  mapa = Array.from({ length: AL }, () => Array(AN).fill(0));
+  for (const [x, y, w, h, t] of n.m) for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) mapa[j][i] = t;
+  if (!repetir) vivosNivel = n.e.map(() => true);
+  // Los enemigos ya destruidos no vuelven al repetir el nivel.
+  tanques = n.e.flatMap(([tipo, x, y], k) => vivosNivel[k] ? [{ ...duro(TIPOS[tipo], d), tipo, k, x, y, ang: Math.PI, torre: Math.PI, objetivo: null, espera: 1.5 + Math.random(), pensar: 0, meta: null, cambio: 0, mina: 3, vivo: true, escudo: 0 }] : []);
+  jugadores.forEach(j => j && nacer(j.i));
+  balas = []; minas = []; chispas = [];
+}
+// El mismo tanque enemigo es algo más torpe al principio y más fino hacia el nivel 100.
+const duro = (t, d) => ({ ...t, vel: t.vel * (0.85 + 0.25 * d), cad: t.cad * (1.3 - 0.5 * d), error: t.error * (1.5 - 0.9 * d) });
+function disparar(t) {
+  if (t.espera > 0 || balas.filter(b => b.de === t).length >= t.max) return false;
+  t.espera = t.cad;
+  balas.push({ x: t.x, y: t.y, vx: Math.cos(t.torre) * t.bala, vy: Math.sin(t.torre) * t.bala, reb: t.reb, de: t, fuera: false, vida: 7 });
+  sonido(t.bala > 7 ? 520 : 300, 0.12);
+  return true;
+}
+function minar(t) {
+  if (minas.filter(m => m.de === t).length >= 2) return;
+  minas.push({ x: t.x, y: t.y, t: 8, de: t, armada: false });
+  sonido(180, 0.08, 'triangle');
+}
+function particulas(x, y, color, n) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = 1 + Math.random() * 5; chispas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.3 + Math.random() * 0.5, color }); }
+}
+function destruir(t) {
+  if (!t.vivo || t.escudo > 0) return;
+  t.vivo = false;
+  particulas(t.x, t.y, t.color, 30);
+  sonido(140, 0.4, 'sawtooth', 0.15);
+  if (t.tipo) vivosNivel[t.k] = false;
+}
+function estallar(m) {
+  if (m.fuera) return;
+  m.fuera = true;
+  particulas(m.x, m.y, '#ffc83d', 40);
+  sonido(90, 0.6, 'sawtooth', 0.2);
+  for (const t of tanques) if (t.vivo && Math.hypot(t.x - m.x, t.y - m.y) < EXPLOSION) destruir(t);
+  for (let y = 0; y < AL; y++) for (let x = 0; x < AN; x++)
+    if (mapa[y][x] === 2 && Math.hypot(x + 0.5 - m.x, y + 0.5 - m.y) < EXPLOSION) { mapa[y][x] = 0; particulas(x + 0.5, y + 0.5, '#d99a5b', 8); }
+  for (const o of minas) if (!o.fuera && Math.hypot(o.x - m.x, o.y - m.y) < EXPLOSION) estallar(o);
+}
+// Avanza una bala un paso corto rebotando en muros; devuelve false cuando se acaba.
+function avanzar(b, dt) {
+  const nx = b.x + b.vx * dt;
+  if (solido(nx, b.y)) { if (b.reb-- <= 0) return false; b.vx = -b.vx; } else b.x = nx;
+  const ny = b.y + b.vy * dt;
+  if (solido(b.x, ny)) { if (b.reb-- <= 0) return false; b.vy = -b.vy; } else b.y = ny;
+  return true;
+}
+
+/* ---------- Enemigos ---------- */
+// ¿A quién daría un tiro con este ángulo?
+function traza(t, ang) {
+  const b = { x: t.x, y: t.y, vx: Math.cos(ang), vy: Math.sin(ang), reb: t.reb };
+  let fuera = false;
+  for (let d = 0; d < 34; d += 0.15) {
+    if (!avanzar(b, 0.15)) return null;
+    if (!fuera && Math.hypot(b.x - t.x, b.y - t.y) > R + (t.tipo ? 0.4 : 0.15)) fuera = true;
+    if (!fuera) continue;
+    for (const o of tanques) if (o.vivo && Math.hypot(o.x - b.x, o.y - b.y) < R + (t.tipo && o.tipo ? 0.35 : 0.08)) return o; // margen con los suyos, que se mueven
+  }
+  return null;
+}
+function camino(t, o) {
+  const ini = (t.y | 0) * AN + (t.x | 0), fin = (o.y | 0) * AN + (o.x | 0), de = new Map([[fin, fin]]), cola = [fin];
+  for (let k = 0; k < cola.length; k++) {
+    const c = cola[k], x = c % AN, y = (c / AN) | 0;
+    if (c === ini) { const s = de.get(c); return [s % AN + 0.5, ((s / AN) | 0) + 0.5]; }
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      const n = ny * AN + nx;
+      if (nx >= 0 && ny >= 0 && nx < AN && ny < AL && !mapa[ny][nx] && !de.has(n)) { de.set(n, c); cola.push(n); }
+    }
+  }
+  return null;
+}
+// Siguiente casilla hacia el sitio a salvo más cercano, o null si no hay.
+function salida(t, riesgo) {
+  const ini = (t.y | 0) * AN + (t.x | 0), de = new Map([[ini, ini]]), cola = [ini];
+  for (let k = 0; k < cola.length && k < 60; k++) {
+    let c = cola[k];
+    const x = c % AN, y = (c / AN) | 0;
+    if (!riesgo(x + 0.5, y + 0.5)) { while (de.get(c) !== ini) c = de.get(c); return [c % AN + 0.5, ((c / AN) | 0) + 0.5]; }
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      const n = ny * AN + nx;
+      if (nx >= 0 && ny >= 0 && nx < AN && ny < AL && !mapa[ny][nx] && !de.has(n)) { de.set(n, c); cola.push(n); }
+    }
+  }
+  return null;
+}
+function pensar(t, dt) {
+  const presas = tanques.filter(o => o.vivo && o.jugador !== undefined);
+  if (!presas.length) return;
+  const cerca = presas.reduce((a, b) => Math.hypot(a.x - t.x, a.y - t.y) < Math.hypot(b.x - t.x, b.y - t.y) ? a : b);
+  if ((t.pensar -= dt) <= 0) {
+    t.pensar = 0.25 + Math.random() * 0.15;
+    const directo = Math.atan2(cerca.y - t.y, cerca.x - t.x);
+    let ang = null;
+    if (traza(t, directo)?.jugador !== undefined) ang = directo;
+    else if (t.reb) {
+      const inicio = Math.random() * 7, pasos = t.tipo === 'franco' ? 144 : 24;
+      for (let i = 0; i < pasos && ang === null; i++) { const a = inicio + i * 2 * Math.PI / pasos; if (traza(t, a)?.jugador !== undefined) ang = a; }
+    }
+    t.seguro = ang !== null;
+    t.objetivo = ang === null ? directo : ang + (Math.random() - 0.5) * 2 * t.error;
+  }
+  if (t.objetivo !== null) {
+    const dif = Math.atan2(Math.sin(t.objetivo - t.torre), Math.cos(t.objetivo - t.torre));
+    t.torre += Math.max(-t.giro * dt, Math.min(t.giro * dt, dif));
+    if (t.seguro && Math.abs(dif) < 0.04) {
+      const dado = traza(t, t.torre);
+      if (!dado || dado.jugador !== undefined) disparar(t);
+    }
+  }
+  if (!t.vel) return;
+  let vx = 0, vy = 0;
+  const zona = EXPLOSION + 0.5, riesgo = (x, y) => minas.some(m => !m.fuera && Math.hypot(m.x - x, m.y - y) < zona);
+  const bala = t.esquiva && balas.find(b => b.de !== t && Math.hypot(b.x - t.x, b.y - t.y) < 3 && (t.x - b.x) * b.vx + (t.y - b.y) * b.vy > 0);
+  const huye = riesgo(t.x, t.y);
+  let p;
+  if (huye) { const d = salida(t, riesgo); if (d) { vx = d[0] - t.x; vy = d[1] - t.y; } }
+  else if (bala) { const lado = (t.x - bala.x) * bala.vy - (t.y - bala.y) * bala.vx > 0 ? 1 : -1; vx = bala.vy * lado; vy = -bala.vx * lado; }
+  else if (t.persigue && Math.hypot(cerca.x - t.x, cerca.y - t.y) > 4.5 && (p = camino(t, cerca)) && !riesgo(...p)) { vx = p[0] - t.x; vy = p[1] - t.y; }
+  else {
+    if ((t.cambio -= dt) <= 0 || !t.meta) { t.cambio = 0.8 + Math.random() * 1.5; const a = Math.random() * 7; t.meta = [Math.cos(a), Math.sin(a)]; }
+    [vx, vy] = t.meta;
+  }
+  const l = Math.hypot(vx, vy);
+  if (l > 0.01) {
+    vx /= l; vy /= l;
+    if (!huye && riesgo(t.x + vx * 0.3, t.y + vy * 0.3) || !mover(t, vx * t.vel * dt, vy * t.vel * dt)) t.meta = null;
+  }
+  if (t.minas && (t.mina -= dt) <= 0) {
+    t.mina = 3.5 + Math.random() * 3;
+    if (!tanques.some(o => o !== t && o.vivo && o.tipo && Math.hypot(o.x - t.x, o.y - t.y) < 2.5) && salida(t, (x, y) => riesgo(x, y) || Math.hypot(x - t.x, y - t.y) < zona)) minar(t);
+  }
+}
+function mover(t, dx, dy) {
+  const libre = (x, y) => !choca(x, y, R) && !tanques.some(o => o !== t && o.vivo && Math.hypot(o.x - x, o.y - y) < R * 1.8 && Math.hypot(o.x - x, o.y - y) < Math.hypot(o.x - t.x, o.y - t.y));
+  const x0 = t.x, y0 = t.y, l = Math.hypot(dx, dy);
+  // Por ejes, para deslizarse por los muros; pegado a ellos apura el hueco que quede.
+  for (const f of [1, 0.5, 0.25]) if (dx && libre(t.x + dx * f, t.y)) { t.x += dx * f; break; }
+  for (const f of [1, 0.5, 0.25]) if (dy && libre(t.x, t.y + dy * f)) { t.y += dy * f; break; }
+  // Enganchado en una esquina: si desplazándose un poco de lado pasa, se desplaza solo.
+  if (Math.hypot(t.x - x0, t.y - y0) < l * 0.35) {
+    const h = Math.abs(dx) > Math.abs(dy), s = Math.sign(h ? dx : dy) * 0.1;
+    buscar: for (let k = 0.05; k <= 0.5; k += 0.05) for (const q of [k, -k]) {
+      const u = Math.sign(q) * Math.min(l, k);
+      if (h ? libre(t.x + s, t.y + q) && libre(t.x, t.y + u) : libre(t.x + q, t.y + s) && libre(t.x + u, t.y)) { if (h) t.y += u; else t.x += u; break buscar; }
+    }
+  }
+  const movido = Math.hypot(t.x - x0, t.y - y0) > l * 0.1;
+  if (movido) t.ang = Math.atan2(t.y - y0, t.x - x0);
+  return movido;
+}
+
+/* ---------- Partida ---------- */
+function opciones() {
+  const cero = { texto: 'Empezar de cero', nivel: 0 };
+  if (pausa) return [{ texto: 'Seguir', nivel: -1 }, cero];
+  if (fase === 'sala') return tope > 0 ? [{ texto: 'Continuar · nivel ' + (tope + 1), nivel: tope }, cero] : [{ texto: 'Empezar', nivel: 0 }];
+  if (fase === 'derrota') return [{ texto: 'Repetir nivel ' + (nivel + 1), nivel }, cero];
+  return fase === 'victoria' ? [cero] : [];
+}
+function elegir(k) {
+  const o = opciones()[k];
+  if (!o || !jugadores.some(Boolean)) return;
+  if (o.nivel < 0) return pausar(false);
+  pausa = false; nivel = o.nivel; vidas = 3;
+  intro();
+}
+// 'auto': se han ido todos los móviles y se sigue solo cuando vuelva uno.
+function pausar(v) {
+  if (v && fase !== 'juego') return;
+  pausa = v;
+  if (v) return cartel('Pausa', v === 'auto' ? 'Se ha perdido la conexión con los móviles. Al volver, sigue la partida.' : 'También podéis entrar ahora con el QR.', { qr: true });
+  $('cartel').classList.add('oculto');
+  for (const t of tanques) if (!t.tipo) t.escudo = 2;
+  avisarTodos();
+}
+function cartel(titulo, texto, { qr = false, velo = false } = {}) {
+  $('cartel').classList.remove('oculto');
+  $('cartel').classList.toggle('velo', velo);
+  $('titulo').textContent = titulo;
+  $('texto').textContent = texto;
+  $('qr').classList.toggle('oculto', !qr);
+  $('lista').classList.toggle('oculto', !qr);
+  ['seguir', 'otra'].forEach((id, k) => {
+    const o = opciones()[k];
+    $(id).classList.toggle('oculto', !o);
+    $(id).textContent = o?.texto || '';
+  });
+  avisarTodos();
+}
+let tope = Math.max(0, Math.min(NIVELES.length - 1, localStorage.getItem('nivel-tanques') | 0));
+function intro(repetir) {
+  cargar(repetir);
+  fase = 'intro'; reloj = 2.5;
+  if (nivel > tope) localStorage.setItem('nivel-tanques', tope = nivel);
+  const vivos = tanques.filter(t => t.tipo), n = vivos.length;
+  cartel('Nivel ' + (nivel + 1), `${n} ${n === 1 ? 'enemigo' : 'enemigos'}: ${[...new Set(vivos.map(t => t.nombre))].join(', ')} · Vidas: ${vidas}`, { velo: true });
+}
+$('seguir').onclick = () => elegir(0);
+$('otra').onclick = () => elegir(1);
+$('lienzo').onclick = () => pausar('mano');
+addEventListener('keydown', e => {
+  if (e.repeat || !['Escape', ' ', 'p'].includes(e.key) || e.target.tagName === 'BUTTON') return;
+  e.preventDefault();
+  if (pausa === 'mano') pausar(false); else if (!pausa) pausar('mano');
+});
+
+function paso(dt) {
+  if (pausa) return;
+  if (fase === 'intro') { if ((reloj -= dt) <= 0) { fase = 'juego'; $('cartel').classList.add('oculto'); if (!jugadores.some(Boolean)) pausar('auto'); } return; }
+  for (const c of chispas) { c.x += c.vx * dt; c.y += c.vy * dt; c.t -= dt; }
+  chispas = chispas.filter(c => c.t > 0);
+  if (fase === 'superado') {
+    if ((reloj -= dt) > 0) return;
+    if (++nivel >= NIVELES.length) { nivel = NIVELES.length - 1; fase = 'victoria'; return cartel('¡Victoria!', 'Habéis superado los ' + NIVELES.length + ' niveles.', { qr: true }); }
+    if (nivel % 3 === 0) vidas++; // vida extra cada tres niveles
+    return intro();
+  }
+  if (fase === 'caidos') {
+    if ((reloj -= dt) > 0) return;
+    if (--vidas > 0) return intro(true);
+    fase = 'derrota';
+    return cartel('Fin de la partida', 'Os habéis quedado sin vidas en el nivel ' + (nivel + 1) + '.', { qr: true });
+  }
+  if (fase !== 'juego' || !jugadores.some(Boolean)) return;
+  for (const t of tanques) {
+    if (!t.vivo) continue;
+    t.espera -= dt; t.escudo -= dt;
+    if (t.tipo) pensar(t, dt);
+    else {
+      const j = jugadores[t.jugador], l = Math.hypot(j.mx, j.my);
+      // La torre va suave entre mensajes; al disparar se pone exacta.
+      const dif = Math.atan2(j.ay, j.ax) - t.torre;
+      t.torre += Math.atan2(Math.sin(dif), Math.cos(dif)) * (1 - Math.exp(-35 * dt));
+      if (j.tiros && (j.pend -= dt) <= 0) j.tiros = 0;
+      tirar(j, t);
+      // Sin noticias del móvil (bloqueado o sin cobertura) el tanque se para.
+      if (l > 0.02 && Date.now() - j.ultimo < 800) mover(t, j.mx / Math.max(1, l) * t.vel * dt, j.my / Math.max(1, l) * t.vel * dt);
+    }
+  }
+  for (const b of balas) {
+    b.vida -= dt;
+    for (let k = 0; k < 4 && !b.fuera2; k++) {
+      if (!avanzar(b, dt / 4) || b.vida <= 0) { b.fuera2 = true; particulas(b.x, b.y, '#fff4df', 5); break; }
+      if (!b.fuera && Math.hypot(b.x - b.de.x, b.y - b.de.y) > R + 0.15) b.fuera = true;
+      const t = tanques.find(o => o.vivo && (o !== b.de || b.fuera) && Math.hypot(o.x - b.x, o.y - b.y) < R + 0.08);
+      if (t) { b.fuera2 = true; destruir(t); particulas(b.x, b.y, '#fff4df', 5); break; }
+      const m = minas.find(o => !o.fuera && (o.armada || o.de !== b.de) && Math.hypot(o.x - b.x, o.y - b.y) < 0.35);
+      if (m) { b.fuera2 = true; estallar(m); break; }
+      const otra = balas.find(o => o !== b && !o.fuera2 && Math.hypot(o.x - b.x, o.y - b.y) < 0.24);
+      if (otra) { b.fuera2 = otra.fuera2 = true; particulas(b.x, b.y, '#fff4df', 10); }
+    }
+  }
+  balas = balas.filter(b => !b.fuera2);
+  for (const m of minas) {
+    if (m.fuera) continue;
+    m.t -= dt;
+    // Se arma cuando quien la puso se ha apartado; entonces salta si se acerca otro.
+    if (!m.armada && Math.hypot(m.de.x - m.x, m.de.y - m.y) > 1.2) m.armada = true;
+    const pisada = m.armada && m.t < 6.5 && tanques.some(t => t.vivo && !!t.tipo !== !!m.de.tipo && Math.hypot(t.x - m.x, t.y - m.y) < 0.9);
+    if (m.t <= 0 || pisada) estallar(m);
+  }
+  minas = minas.filter(m => !m.fuera);
+  if (!tanques.some(t => t.tipo && t.vivo)) { fase = 'superado'; reloj = 2.5; sonido(880, 0.5, 'triangle', 0.2); cartel('¡Nivel superado!', '', { velo: true }); }
+  else if (!tanques.some(t => !t.tipo && t.vivo)) { fase = 'caidos'; reloj = 2; cartel('¡Tocados!', vidas > 2 ? 'Os quedan ' + (vidas - 1) + ' vidas.' : vidas > 1 ? 'Os queda 1 vida.' : '', { velo: true }); }
+}
+
+/* ---------- Dibujo ---------- */
+const lienzo = $('lienzo'), g = lienzo.getContext('2d');
+let c = 40, ox = 0, oy = 0;
+function medidas() {
+  const dpr = Math.min(2, devicePixelRatio), w = lienzo.clientWidth, h = lienzo.clientHeight;
+  lienzo.width = w * dpr; lienzo.height = h * dpr;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c = Math.min((w - 16) / AN, (h - 16) / (AL + 1.2));
+  ox = (w - c * AN) / 2; oy = (h - c * (AL + 1)) / 2 + c;
+}
+addEventListener('resize', medidas);
+function caja(x, y, w, h, r, color) { g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
+function dibujar() {
+  g.clearRect(0, 0, lienzo.clientWidth, lienzo.clientHeight);
+  caja(ox - 6, oy - 6, c * AN + 12, c * AL + 12, 10, '#55407a');
+  caja(ox, oy, c * AN, c * AL, 4, '#d9c7a3');
+  g.fillStyle = '#cfbb94';
+  for (let y = 0; y < AL; y++) for (let x = y % 2; x < AN; x += 2) g.fillRect(ox + x * c, oy + y * c, c, c);
+  const X = x => ox + x * c, Y = y => oy + y * c;
+  for (const m of minas) {
+    g.fillStyle = m.t < 2 && (m.t * 8 | 0) % 2 ? '#ff3b3b' : '#f5b700';
+    g.beginPath(); g.arc(X(m.x), Y(m.y), c * 0.24, 0, 7); g.fill();
+    g.strokeStyle = '#17142a'; g.lineWidth = 3; g.stroke();
+  }
+  for (const t of tanques) {
+    if (!t.vivo) continue;
+    g.save(); g.translate(X(t.x), Y(t.y));
+    g.fillStyle = '#0003'; g.beginPath(); g.ellipse(c * 0.08, c * 0.12, c * 0.45, c * 0.4, 0, 0, 7); g.fill();
+    // El casco gira suave, por el lado corto (delante y detrás son iguales).
+    t.casco ??= t.ang;
+    t.casco += Math.atan(Math.tan(t.ang - t.casco)) * 0.25;
+    g.save(); g.rotate(t.casco);
+    caja(-c * 0.44, -c * 0.42, c * 0.88, c * 0.22, 3, '#3a3450');
+    caja(-c * 0.44, c * 0.2, c * 0.88, c * 0.22, 3, '#3a3450');
+    caja(-c * 0.38, -c * 0.28, c * 0.76, c * 0.56, 5, t.color);
+    g.restore();
+    g.rotate(t.torre);
+    if (!t.tipo) { g.setLineDash([2, c * 0.28]); g.strokeStyle = t.color; g.lineWidth = 4; g.beginPath(); g.moveTo(c * 0.8, 0); g.lineTo(c * 3, 0); g.stroke(); g.setLineDash([]); }
+    caja(0, -c * 0.09, c * 0.62, c * 0.18, 3, '#3a3450');
+    // Torre redonda los jugadores, cuadrada los enemigos.
+    g.fillStyle = t.color; g.beginPath();
+    if (t.tipo) g.rect(-c * 0.2, -c * 0.2, c * 0.4, c * 0.4); else g.arc(0, 0, c * 0.23, 0, 7);
+    g.fill();
+    g.strokeStyle = '#17142a'; g.lineWidth = 2.5; g.stroke();
+    g.restore();
+    if (t.escudo > 0) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(X(t.x), Y(t.y), c * 0.55, 0, 7); g.stroke(); }
+  }
+  for (let y = 0; y < AL; y++) for (let x = 0; x < AN; x++) {
+    const v = mapa[y][x];
+    if (!v) continue;
+    caja(X(x), Y(y) - c * 0.22, c, c * 1.22, 4, v === 1 ? '#4c3a70' : '#a86a35');
+    caja(X(x) + 2, Y(y) - c * 0.22 + 2, c - 4, c - 4, 4, v === 1 ? '#7a62a8' : '#d99a5b');
+  }
+  for (const b of balas) {
+    g.fillStyle = '#17142a'; g.beginPath(); g.arc(X(b.x), Y(b.y), c * 0.12, 0, 7); g.fill();
+    g.strokeStyle = b.de.color; g.lineWidth = c * 0.08; g.beginPath(); g.moveTo(X(b.x), Y(b.y)); g.lineTo(X(b.x - b.vx * 0.06), Y(b.y - b.vy * 0.06)); g.stroke();
+  }
+  for (const t of tanques) {
+    if (!t.vivo) continue;
+    if (!t.tipo && jugadores[t.jugador]) { g.fillStyle = '#17142a'; g.font = `800 ${c * 0.32}px Bricolage,system-ui`; g.textAlign = 'center'; g.fillText(jugadores[t.jugador].nombre, X(t.x), Y(t.y) - c * 0.55); }
+  }
+  for (const p of chispas) { g.fillStyle = p.color; g.fillRect(X(p.x) - 3, Y(p.y) - 3, 6, 6); }
+  g.fillStyle = '#fff4df'; g.font = `800 ${c * 0.55}px Bricolage,system-ui`;
+  g.textAlign = 'left'; g.fillText(`Nivel ${nivel + 1} / ${NIVELES.length}`, ox, oy - c * 0.4);
+  g.textAlign = 'right'; g.fillText(`Vidas ${vidas}   ·   Enemigos ${tanques.filter(t => t.tipo && t.vivo).length}`, ox + c * AN, oy - c * 0.4);
+}
+let antes = 0;
+function bucle(t) {
+  paso(Math.min(0.04, (t - antes) / 1000 || 0));
+  antes = t;
+  dibujar();
+  requestAnimationFrame(bucle);
+}
+medidas(); cargar(); pintarLista();
+cartel('Tanques Taboada', 'Escanead el QR: el móvil es el mando. Hasta 4 jugadores.', { qr: true });
+requestAnimationFrame(bucle);

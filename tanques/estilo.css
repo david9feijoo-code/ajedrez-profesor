@@ -1,0 +1,54 @@
+@font-face{font-family:Bricolage;src:url(../karaoke/lib/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{--fondo:#1d1a2e;--panel:#2b2745;--crema:#fff4df;--suave:#b8b2d6;--tinta:#17142a;--sol:#ffc83d}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;overflow:hidden;background:var(--fondo);color:var(--crema);font:600 clamp(15px,2.2vh,30px)/1.35 Bricolage,system-ui,sans-serif}
+h1,h2,p{margin:0}
+button,input{font:inherit;color:inherit}
+button{border:0;border-radius:.6rem;padding:.6em 1.2em .75em;font-weight:800;background:var(--sol);color:var(--tinta);box-shadow:inset 0 -.25rem 0 #0004;cursor:pointer}
+.oculto{display:none!important}
+h1{font-size:3rem;font-weight:800;line-height:1.05;text-transform:uppercase}
+.j0{--color:#ff8163}.j1{--color:#62ccff}.j2{--color:#7ee2a8}.j3{--color:#f49ad5}
+
+/* Pantalla */
+#lienzo{display:block;width:100vw;height:100vh;height:100dvh}
+#cartel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;text-align:center;padding:1rem;background:#17142ae6}
+#cartel.velo{background:#17142a99}
+#qr{background:#fff;padding:.8rem;border-radius:1rem;width:min(18rem,36vh)}
+#qr svg{display:block;width:100%;height:auto}
+#lista{display:flex;gap:.6rem;flex-wrap:wrap;justify-content:center}
+.plaza{border:.12rem dashed #6a6397;border-radius:.6rem;padding:.4rem 1rem;color:var(--suave);min-width:9rem}
+.plaza.llena{background:var(--color);border-color:var(--color);color:var(--tinta);font-weight:800;text-transform:uppercase}
+
+.plaza small{display:block;font-size:.7em;font-weight:600;text-transform:none;opacity:.75}
+.opciones{display:flex;gap:.8rem;flex-wrap:wrap;justify-content:center}
+.opciones :last-child,#op1{background:var(--panel);color:var(--crema)}
+button:disabled{opacity:.45;cursor:default}
+
+/* Mando */
+.mando{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;font-size:1.1rem}
+#alta{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:1.5rem;text-align:center;background:var(--fondo);z-index:3}
+#alta input{width:min(20rem,100%);padding:.6em .9em;border-radius:.6rem;border:.12rem solid #6a6397;background:var(--panel);font-size:1.3rem;text-align:center}
+#alta input{user-select:text;-webkit-user-select:text}
+.mando,.mando *{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#pad{position:absolute;inset:0;display:grid;gap:.5rem;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 9rem minmax(0,1fr);touch-action:none;
+  padding:max(.4rem,env(safe-area-inset-top)) max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) max(.5rem,env(safe-area-inset-left))}
+#barra{grid-column:1/-1;text-align:center;padding:.15rem .4rem;border-radius:.6rem;background:var(--color,var(--panel));color:var(--tinta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:not(.j0,.j1,.j2,.j3) #barra{color:var(--crema)}
+.palanca{position:relative;border-radius:1rem;background:var(--panel);touch-action:none;display:flex;align-items:flex-end;justify-content:center;text-align:center;padding:.5rem;font-size:.85rem;color:var(--suave);overflow:hidden}
+.palanca b,.palanca i{position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none}
+.palanca b{width:10rem;height:10rem;margin:-5rem;border:.2rem solid #6a6397;transform:translate(var(--bx,0),var(--by,0))}
+.palanca i{width:5rem;height:5rem;margin:-2.5rem;background:var(--color,#888);box-shadow:inset 0 -.35rem 0 #0004;transform:translate(calc(var(--bx,0px) + var(--x,0px)),calc(var(--by,0px) + var(--y,0px)))}
+.palanca.apuntando b{border-color:var(--color)}
+.pum{animation:pum .2s}
+@keyframes pum{from{filter:brightness(1.8)}}
+#botones{display:flex;flex-direction:column;gap:.5rem;justify-content:flex-end}
+#botones button{padding:.5em .4em .65em;font-size:1.05rem;touch-action:none}
+#botones #mina{flex:1;max-height:9rem;font-size:1.4rem;background:#ff5d5d;color:var(--tinta)}
+.menu #mina{display:none}
+.menu #op0{flex:1;max-height:9rem;font-size:1.25rem}
+@media (orientation:portrait){
+  #pad{grid-template:auto minmax(0,1fr) minmax(0,1.7fr)/1fr 1fr}
+  #botones{grid-area:2/1/3/3;flex-direction:row;align-items:flex-end;justify-content:center}
+  #botones button{flex:1;max-width:18rem;min-height:5rem}
+}
